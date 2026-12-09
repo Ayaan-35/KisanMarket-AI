@@ -44,24 +44,20 @@ export async function POST(request: NextRequest) {
 
     if (authError) {
       let errorMessage = authError.message;
-      let code = "auth_error";
       let statusCode = 401;
       const lower = authError.message.toLowerCase();
-      const authErrCode = (authError as { code?: string }).code || "";
 
       if (lower.includes("invalid login credentials")) {
-        code = "invalid_credentials";
         errorMessage = "Invalid email or password. Please check your credentials and try again.";
-      } else if (authErrCode === "email_not_confirmed" || lower.includes("email not confirmed")) {
-        code = "email_not_confirmed";
-        errorMessage = "Your email is not verified yet. Please verify your email or resend the confirmation link.";
+      } else if (lower.includes("email not confirmed")) {
+        errorMessage =
+          "This account is not confirmed yet. Please disable 'Confirm email' in Supabase Dashboard or confirm the user.";
       } else if (lower.includes("too many requests") || lower.includes("rate limit")) {
-        code = "rate_limit";
         statusCode = 429;
         errorMessage = "Too many login attempts. Please try again later.";
       }
       return NextResponse.json(
-        { success: false, code, error: errorMessage },
+        { success: false, error: errorMessage },
         { status: statusCode }
       );
     }
