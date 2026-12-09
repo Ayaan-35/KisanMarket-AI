@@ -49,7 +49,7 @@ BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = public;
 
 -- Trigger to automatically update updated_at on profile changes
 DROP TRIGGER IF EXISTS trigger_farmer_profiles_updated_at ON public.farmer_profiles;
@@ -97,6 +97,8 @@ CREATE TRIGGER trigger_handle_new_user
   FOR EACH ROW
   EXECUTE FUNCTION public.handle_new_user();
 
--- Grant permissions
+-- Grant permissions (trigger functions should not be RPC-callable by anon/authenticated)
+REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.handle_updated_at() FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT ALL ON public.farmer_profiles TO authenticated;
