@@ -1,0 +1,144 @@
+import React from "react";
+import Link from "next/link";
+import { MapPin, Calendar, UserCheck, ArrowRight, Scale, Sprout } from "lucide-react";
+import { MarketplaceProduct } from "@/lib/types/marketplace";
+
+interface ProductCardProps {
+  product: MarketplaceProduct;
+}
+
+function formatListingDate(dateString?: string | null): string {
+  if (!dateString) return "";
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function ProductCard({ product }: ProductCardProps) {
+  const locationParts = [product.city_village, product.district, product.state].filter(Boolean);
+  const locationLabel = locationParts.join(", ");
+  const dateLabel = formatListingDate(product.harvest_date || product.created_at);
+
+  return (
+    <article className="group bg-white border border-[#DFD9C8] rounded-2xl overflow-hidden flex flex-col justify-between km-card-hover">
+      {/* Product Photo */}
+      <div>
+        <Link href={`/marketplace/${product.id}`} className="block relative aspect-[4/3] overflow-hidden bg-[#EFECE2]">
+          <img
+            src={product.image_url || "/images/crops/red-onion.jpg"}
+            alt={product.name}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-cover km-img-zoom"
+          />
+          <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+            <span className="px-2.5 py-1 rounded-lg bg-[#14452F]/90 text-white text-xs font-semibold backdrop-blur-xs">
+              {product.category}
+            </span>
+            {product.is_organic && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FEF3C7] text-[#854D0E] border border-[#FDE68A] text-xs font-bold">
+                <Sprout className="w-3.5 h-3.5" />
+                Organic
+              </span>
+            )}
+          </div>
+          {product.quality_grade && (
+            <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-white/95 text-[#1C241E] text-xs font-bold border border-[#DFD9C8] shadow-2xs">
+              {product.quality_grade}
+            </span>
+          )}
+        </Link>
+
+        {/* Body */}
+        <div className="p-5 space-y-3">
+          <div>
+            <Link href={`/marketplace/${product.id}`} className="block">
+              <h3 className="font-heading font-bold text-lg text-[#1C241E] group-hover:text-[#14452F] transition-colors leading-snug line-clamp-1">
+                {product.name}
+              </h3>
+            </Link>
+            <p className="text-sm text-[#4A564D] mt-0.5 line-clamp-1">
+              Crop: <span className="font-semibold text-[#1C241E]">{product.crop_name}</span>
+              {product.freshness ? ` • ${product.freshness}` : ""}
+            </p>
+          </div>
+
+          {/* Price + Available Quantity */}
+          <div className="flex items-baseline justify-between gap-2 pt-3 border-t border-[#EFECE2]">
+            <div>
+              <span className="text-xs font-medium text-[#4A564D] block">Asking Price</span>
+              <div className="flex items-baseline gap-1 tabular-nums">
+                <span className="text-2xl font-extrabold text-[#14452F]">
+                  ₹{Number(product.price_per_unit).toLocaleString("en-IN")}
+                </span>
+                <span className="text-sm font-semibold text-[#4A564D]">/{product.unit}</span>
+              </div>
+            </div>
+
+            <div className="text-right tabular-nums">
+              <span className="text-xs font-medium text-[#4A564D] block">Available</span>
+              <span className="inline-flex items-center gap-1 text-sm font-bold text-[#1C241E]">
+                <Scale className="w-3.5 h-3.5 text-[#2E7D32]" />
+                {Number(product.quantity_available).toLocaleString("en-IN")} {product.unit}
+              </span>
+            </div>
+          </div>
+
+          {/* Seller & Location */}
+          <div className="space-y-1.5 pt-2 text-sm text-[#4A564D]">
+            <div className="flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-[#2E7D32] shrink-0" />
+              <span className="font-medium text-[#1C241E] truncate">{product.seller_name}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-[#D98A00] shrink-0" />
+              <span className="truncate">{locationLabel}</span>
+            </div>
+            {dateLabel && (
+              <div className="flex items-center gap-2 text-xs text-[#4A564D]">
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
+                <span>Listed {dateLabel}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* CTA */}
+      <div className="px-5 pb-5">
+        <Link
+          href={`/marketplace/${product.id}`}
+          className="km-btn-press w-full h-11 rounded-xl bg-[#14452F] hover:bg-[#0E3423] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+        >
+          <span>View Details</span>
+          <ArrowRight className="w-4 h-4" />
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+export function ProductCardSkeleton() {
+  return (
+    <div className="bg-white border border-[#DFD9C8] rounded-2xl overflow-hidden flex flex-col animate-pulse">
+      <div className="aspect-[4/3] bg-[#EFECE2]" />
+      <div className="p-5 space-y-3">
+        <div className="h-5 w-3/4 bg-[#EFECE2] rounded-lg" />
+        <div className="h-4 w-1/2 bg-[#EFECE2] rounded-lg" />
+        <div className="flex justify-between pt-3 border-t border-[#EFECE2]">
+          <div className="h-8 w-24 bg-[#EFECE2] rounded-lg" />
+          <div className="h-8 w-20 bg-[#EFECE2] rounded-lg" />
+        </div>
+        <div className="space-y-2 pt-2">
+          <div className="h-4 w-2/3 bg-[#EFECE2] rounded" />
+          <div className="h-4 w-3/4 bg-[#EFECE2] rounded" />
+        </div>
+        <div className="h-11 w-full bg-[#EFECE2] rounded-xl mt-2" />
+      </div>
+    </div>
+  );
+}

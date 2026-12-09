@@ -8,6 +8,10 @@ interface MarketRankingProps {
 }
 
 export function MarketRanking({ markets }: MarketRankingProps) {
+  if (!Array.isArray(markets) || markets.length === 0) {
+    return null;
+  }
+
   // Sort rankings
   const bestPriceMarket = [...markets].sort((a, b) => b.pricePerKg - a.pricePerKg)[0];
   const bestNetMarket = [...markets].sort(

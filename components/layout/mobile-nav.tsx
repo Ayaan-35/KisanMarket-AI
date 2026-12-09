@@ -12,8 +12,10 @@ import {
   Bot,
   Users,
   Settings,
-  Leaf,
+  Sprout,
   MapPin,
+  ShoppingBasket,
+  Home,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -26,7 +28,7 @@ interface MobileNavProps {
 }
 
 export function MobileNav({ isOpen, onClose }: MobileNavProps) {
-  const pathname = usePathname() || "/";
+  const pathname = usePathname() || "/dashboard";
   const { user } = useAuth();
   const displayName = user?.full_name || "Farmer";
   const displayDistrict = user?.district || "Nashik";
@@ -36,101 +38,91 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
   if (!isOpen) return null;
 
   const navItems = [
-    { label: "Dashboard", href: "/", icon: LayoutDashboard },
-    { label: "Market Prices", href: "/market-prices", icon: Store, badge: "Live" },
-    { label: "AI Recommendations", href: "/ai-recommendations", icon: Sparkles, badge: "Best" },
+    { label: "Home Storefront", href: "/", icon: Home },
+    { label: "Marketplace", href: "/marketplace", icon: ShoppingBasket },
+    { label: "Farmer Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    { label: "Market Prices", href: "/market-prices", icon: Store },
+    { label: "AI Recommendations", href: "/ai-recommendations", icon: Sparkles },
     { label: "Sell Produce", href: "/sell-produce", icon: TrendingUp },
-    { label: "AI Assistant", href: "/ai-assistant", icon: Bot, badge: "Kisan AI" },
-    { label: "Buyers & Deals", href: "/buyers-deals", icon: Users, badge: "3 New" },
+    { label: "AI Assistant", href: "/ai-assistant", icon: Bot },
+    { label: "Buyers & Deals", href: "/buyers-deals", icon: Users },
     { label: "Profile & Settings", href: "/profile-settings", icon: Settings },
   ];
 
   return (
-    <div className="fixed inset-0 z-50 md:hidden flex">
-      {/* Backdrop overlay */}
+    <div className="fixed inset-0 z-50 lg:hidden flex">
       <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-[#1C241E]/50 backdrop-blur-xs"
         onClick={onClose}
       />
 
-      {/* Drawer panel */}
-      <div className="relative flex flex-col w-4/5 max-w-xs bg-teal-950 text-white h-full shadow-2xl z-10 animate-in slide-in-from-left duration-200">
-        {/* Header */}
-        <div className="p-4 border-b border-teal-900 flex items-center justify-between">
+      <div className="relative flex flex-col w-4/5 max-w-xs bg-[#14452F] text-[#F7F5EE] h-full shadow-2xl z-10 km-drawer-enter">
+        <div className="p-4 border-b border-[#215B3F] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-teal-950">
-              <Leaf className="w-5 h-5 fill-current" />
+            <div className="w-9 h-9 rounded-xl bg-[#2E7D32] flex items-center justify-center text-[#FACC15]">
+              <Sprout className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-bold text-base text-white">KisanMarket AI</h2>
-              <p className="text-[10px] text-teal-300">Sell Smarter. Earn Better.</p>
+              <h2 className="font-heading font-bold text-base text-white">KisanMarket AI</h2>
+              <p className="text-[11px] text-[#CDE0D2]">Sell Smarter. Earn Better.</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-teal-300 hover:text-white hover:bg-teal-900"
+            className="p-2 rounded-lg text-[#CDE0D2] hover:text-white hover:bg-[#1B5339]"
+            aria-label="Close navigation"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Location pill */}
-        <div className="p-3 bg-teal-900/50 border-b border-teal-900/80">
-          <div className="flex items-center gap-2 text-xs text-emerald-300">
+        <div className="p-3 bg-[#0E3423] border-b border-[#215B3F]">
+          <div className="flex items-center gap-2 text-xs text-[#FDE68A]">
             <MapPin className="w-4 h-4 shrink-0" />
             <span className="truncate">{displayDistrict} APMC Hub</span>
           </div>
         </div>
 
-        {/* Links */}
-        <div className="flex-1 py-3 px-2 space-y-1 overflow-y-auto">
+        <div className="flex-1 py-3 px-2.5 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive =
+              item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
             const Icon = item.icon;
 
             return (
               <Link
-                key={item.label}
+                key={item.href}
                 href={item.href}
                 onClick={onClose}
                 className={cn(
-                  "flex items-center justify-between px-3 py-3 rounded-xl text-sm font-medium transition-all",
+                  "flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-colors",
                   isActive
-                    ? "bg-emerald-600 text-white font-semibold shadow-xs"
-                    : "text-teal-100/90 hover:bg-teal-900/70"
+                    ? "bg-[#2E7D32] text-white font-semibold"
+                    : "text-[#E6EFE8] hover:bg-[#1B5339]"
                 )}
               >
-                <div className="flex items-center gap-3">
-                  <Icon className="w-5 h-5 text-emerald-400" />
-                  <span>{item.label}</span>
-                </div>
-                {item.badge && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-900 text-emerald-200">
-                    {item.badge}
-                  </span>
-                )}
+                <Icon className={cn("w-5 h-5", isActive ? "text-[#FACC15]" : "text-[#CDE0D2]")} />
+                <span>{item.label}</span>
               </Link>
             );
           })}
         </div>
 
-        {/* Footer Farmer Profile */}
-        <div className="p-3 border-t border-teal-900 bg-teal-950">
+        <div className="p-3 border-t border-[#215B3F] bg-[#0E3423]">
           <Link
             href="/profile-settings"
             onClick={onClose}
             className="flex items-center gap-3"
           >
-            <Avatar className="h-10 w-10 border-2 border-emerald-500">
-              <AvatarFallback className="bg-emerald-800 text-white">
+            <Avatar className="h-10 w-10 border border-[#FACC15]/50">
+              <AvatarFallback className="bg-[#2E7D32] text-white font-bold">
                 {initial}
               </AvatarFallback>
             </Avatar>
             <div className="flex flex-col min-w-0">
-              <span className="text-sm font-bold text-white truncate">
-                {displayName} Ji
-              </span>
-              <span className="text-xs text-teal-300 truncate">
+              <span className="text-sm font-bold text-white truncate">{displayName}</span>
+              <span className="text-xs text-[#CDE0D2] truncate">
                 {displayDistrict}, {displayState}
               </span>
             </div>

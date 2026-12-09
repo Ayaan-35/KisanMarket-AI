@@ -102,3 +102,99 @@ REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated
 REVOKE ALL ON FUNCTION public.handle_updated_at() FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT ALL ON public.farmer_profiles TO authenticated;
+
+-- Create marketplace_products table for server-side filtered marketplace
+CREATE TABLE IF NOT EXISTS public.marketplace_products (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  seller_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  seller_name TEXT NOT NULL,
+  name TEXT NOT NULL,
+  crop_name TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('Vegetables', 'Fruits', 'Grains', 'Pulses', 'Spices', 'Cash Crops')),
+  variety TEXT DEFAULT '',
+  description TEXT DEFAULT '',
+  price_per_unit NUMERIC(10, 2) NOT NULL CHECK (price_per_unit > 0),
+  unit TEXT NOT NULL CHECK (unit IN ('kg', 'quintal', 'ton')),
+  quantity_available NUMERIC(12, 2) NOT NULL CHECK (quantity_available >= 0),
+  quality_grade TEXT NOT NULL DEFAULT 'Grade A',
+  freshness TEXT NOT NULL DEFAULT 'Fresh Harvest',
+  is_organic BOOLEAN NOT NULL DEFAULT false,
+  state TEXT NOT NULL DEFAULT 'Maharashtra',
+  district TEXT NOT NULL DEFAULT 'Nashik',
+  city_village TEXT DEFAULT '',
+  mandi_reference TEXT DEFAULT '',
+  harvest_date DATE,
+  image_url TEXT NOT NULL DEFAULT '/images/crops/red-onion.jpg',
+  is_featured BOOLEAN NOT NULL DEFAULT false,
+  views_count INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'sold', 'paused')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_marketplace_products_status_cat ON public.marketplace_products(status, category);
+CREATE INDEX IF NOT EXISTS idx_marketplace_products_location ON public.marketplace_products(state, district);
+CREATE INDEX IF NOT EXISTS idx_marketplace_products_price ON public.marketplace_products(price_per_unit);
+CREATE INDEX IF NOT EXISTS idx_marketplace_products_created ON public.marketplace_products(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_marketplace_products_crop ON public.marketplace_products(crop_name);
+
+ALTER TABLE public.marketplace_products ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public can view active marketplace products" ON public.marketplace_products;
+CREATE POLICY "Public can view active marketplace products" ON public.marketplace_products
+  FOR SELECT USING (status = 'active' OR auth.uid() = seller_id);
+
+DROP POLICY IF EXISTS "Authenticated users can insert own products" ON public.marketplace_products;
+CREATE POLICY "Authenticated users can insert own products" ON public.marketplace_products
+  FOR INSERT WITH CHECK (auth.uid() = seller_id);
+
+DROP POLICY IF EXISTS "Users can update own products" ON public.marketplace_products;
+CREATE POLICY "Users can update own products" ON public.marketplace_products
+  FOR UPDATE USING (auth.uid() = seller_id) WITH CHECK (auth.uid() = seller_id);
+
+DROP POLICY IF EXISTS "Users can delete own products" ON public.marketplace_products;
+CREATE POLICY "Users can delete own products" ON public.marketplace_products
+  FOR DELETE USING (auth.uid() = seller_id);
+
+DROP TRIGGER IF EXISTS trigger_marketplace_products_updated_at ON public.marketplace_products;
+CREATE TRIGGER trigger_marketplace_products_updated_at
+  BEFORE UPDATE ON public.marketplace_products
+  FOR EACH ROW
+  EXECUTE FUNCTION public.handle_updated_at();
+
+-- Safe buyer-farmer inquiry table (prevents exposing private seller contact info)
+CREATE TABLE IF NOT EXISTS public.product_inquiries (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  product_id UUID REFERENCES public.marketplace_products(id) ON DELETE CASCADE NOT NULL,
+  seller_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  requester_user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  buyer_name TEXT NOT NULL,
+  buyer_contact TEXT NOT NULL,
+  requested_quantity NUMERIC(12, 2),
+  unit TEXT DEFAULT 'kg',
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewed', 'closed')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_product_inquiries_product ON public.product_inquiries(product_id);
+CREATE INDEX IF NOT EXISTS idx_product_inquiries_seller ON public.product_inquiries(seller_id);
+
+ALTER TABLE public.product_inquiries ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can create inquiries" ON public.product_inquiries;
+CREATE POLICY "Users can create inquiries" ON public.product_inquiries
+  FOR INSERT WITH CHECK (
+    length(trim(buyer_name)) > 0
+    AND length(trim(buyer_contact)) > 0
+    AND length(trim(message)) > 0
+  );
+
+DROP POLICY IF EXISTS "Sellers and requesters can view own inquiries" ON public.product_inquiries;
+CREATE POLICY "Sellers and requesters can view own inquiries" ON public.product_inquiries
+  FOR SELECT USING (auth.uid() = seller_id OR auth.uid() = requester_user_id);
+
+GRANT SELECT ON public.marketplace_products TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.marketplace_products TO authenticated;
+GRANT INSERT ON public.product_inquiries TO anon, authenticated;
+GRANT SELECT ON public.product_inquiries TO authenticated;

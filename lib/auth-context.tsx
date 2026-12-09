@@ -21,7 +21,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const PUBLIC_ROUTES = ["/login", "/signup"];
+const PROTECTED_ROUTES = ["/dashboard", "/sell-produce", "/ai-recommendations", "/profile-settings"];
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SupabaseUserProfile | null>(null);
@@ -29,7 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() || "/";
 
-  const isPublicRoute = PUBLIC_ROUTES.some(
+  const isProtectedRoute = PROTECTED_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
 
@@ -80,10 +80,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isLoading && !user && !isPublicRoute) {
-      router.push("/login");
+    if (!isLoading && !user && isProtectedRoute) {
+      router.push(`/login?next=${encodeURIComponent(pathname)}`);
     }
-  }, [isLoading, user, isPublicRoute, router]);
+  }, [isLoading, user, isProtectedRoute, pathname, router]);
 
   const login = async (email: string, password: string, rememberMe: boolean = true) => {
     const { success, user: userData, error } = await supabaseAuthService.login(
@@ -97,7 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (userData) {
       setUser(userData);
     }
-    router.push("/");
+    router.push("/dashboard");
     router.refresh();
   };
 
@@ -109,7 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (userData) {
       setUser(userData);
     }
-    router.push("/");
+    router.push("/dashboard");
     router.refresh();
   };
 
@@ -138,18 +138,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const showProtectedGate = !isPublicRoute && (isLoading || !user);
+  const showProtectedGate = isProtectedRoute && (isLoading || !user);
 
   return (
     <AuthContext.Provider value={{ user, isLoading, login, signup, logout, updateProfile }}>
       {showProtectedGate ? (
-        <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-200 gap-3 p-6">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-            <Sprout className="w-7 h-7 text-slate-950 stroke-[2.5]" />
+        <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F5EE] text-[#1C241E] gap-3 p-6">
+          <div className="w-12 h-12 rounded-xl bg-[#14452F] flex items-center justify-center shadow-sm">
+            <Sprout className="w-7 h-7 text-[#FACC15] stroke-[2.2]" />
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
-            <span>{isLoading ? "Loading farmer dashboard..." : "Redirecting to login..."}</span>
+          <div className="flex items-center gap-2 text-sm font-medium text-[#4A564D]">
+            <Loader2 className="w-4 h-4 animate-spin text-[#2E7D32]" />
+            <span>{isLoading ? "Loading your farmer account..." : "Redirecting to sign in..."}</span>
           </div>
         </div>
       ) : (

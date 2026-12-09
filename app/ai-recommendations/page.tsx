@@ -63,7 +63,7 @@ export default function AIRecommendationsPage() {
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950">
+    <div className="flex h-screen w-full overflow-hidden bg-[#F7F5EE]">
       <Sidebar className="hidden lg:flex" />
       <MobileNav isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
 

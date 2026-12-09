@@ -5,3 +5,4 @@ export * from "./buyer";
 export * from "./prediction";
 export * from "./recommendation";
 export * from "./farmer";
+export * from "./marketplace";

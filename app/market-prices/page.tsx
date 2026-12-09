@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Sidebar } from "@/components/layout/sidebar";
-import { Header } from "@/components/layout/header";
-import { MobileNav } from "@/components/layout/mobile-nav";
+import Link from "next/link";
+import { SiteHeader } from "@/components/layout/site-header";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { PageHeader } from "@/components/common/page-header";
 import { MarketCard } from "@/components/market/market-card";
 import { MarketRanking } from "@/components/market/market-ranking";
@@ -11,14 +11,19 @@ import { PriceTrend } from "@/components/dashboard/price-trend";
 import { EmptyState } from "@/components/common/empty-state";
 import { mandiService } from "@/lib/services/mandi-service";
 import { Mandi, HistoricalPrice } from "@/lib/types";
-import { MOCK_CURRENT_PRODUCE, MOCK_MARKETS } from "@/lib/mock-data";
-import { Search, MapPin, Filter, Sparkles, Info, ArrowRight, TrendingUp, Clock } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { MOCK_MARKETS } from "@/lib/mock-data";
+import { Search, MapPin, Filter, Sparkles, Info, ArrowRight, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
+
+interface CsvMandiRecord {
+  date: string;
+  mandi_name: string;
+  district: string;
+  crop: string;
+  modal_price: number;
+}
 
 export default function MarketPricesPage() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCrop, setSelectedCrop] = useState("Red Onion");
   const [selectedLocation, setSelectedLocation] = useState("Nashik, Maharashtra");
   const [searchTerm, setSearchTerm] = useState("");
@@ -26,241 +31,247 @@ export default function MarketPricesPage() {
 
   const [markets, setMarkets] = useState<Mandi[]>(MOCK_MARKETS as Mandi[]);
   const [historyData, setHistoryData] = useState<HistoricalPrice[]>([]);
+  const [csvRows, setCsvRows] = useState<CsvMandiRecord[]>([]);
 
   useEffect(() => {
     async function loadData() {
-      const marketsData = await mandiService.getMarkets({ crop: selectedCrop, maxDistance, search: searchTerm });
-      const trendData = await mandiService.getHistoricalPrices(selectedCrop);
+      const [marketsData, trendData] = await Promise.all([
+        mandiService.getMarkets({ crop: selectedCrop, maxDistance, search: searchTerm }),
+        mandiService.getHistoricalPrices(selectedCrop),
+      ]);
       setMarkets(marketsData);
       setHistoryData(trendData);
     }
     loadData();
   }, [selectedCrop, maxDistance, searchTerm]);
 
+  useEffect(() => {
+    fetch("/api/mandi-prices?all=true", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && Array.isArray(d.rows)) {
+          setCsvRows(d.rows);
+        }
+      })
+      .catch(() => null);
+  }, []);
+
   const cropsList = [
-    { name: "Red Onion", emoji: "🧅", rate: "₹27.00/kg" },
-    { name: "Tomato (Hybrid)", emoji: "🍅", rate: "₹18.50/kg" },
-    { name: "Potato (Jyoti)", emoji: "🥔", rate: "₹22.00/kg" },
-    { name: "Soybean (JS 335)", emoji: "🌱", rate: "₹46.00/kg" },
-    { name: "Wheat (Lokwan)", emoji: "🌾", rate: "₹31.00/kg" },
+    { name: "Red Onion", rate: "₹27.00/kg" },
+    { name: "Tomato", rate: "₹27.00/kg" },
+    { name: "Potato", rate: "₹22.00/kg" },
+    { name: "Soybean", rate: "₹46.00/kg" },
+    { name: "Wheat", rate: "₹31.00/kg" },
   ];
 
   const bestMandi = markets.find((m) => m.isRecommended) || markets[0] || MOCK_MARKETS[0];
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950">
-      <Sidebar className="hidden lg:flex" />
-      <MobileNav isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
+    <div className="min-h-screen flex flex-col bg-[#F7F5EE] text-[#1C241E]">
+      <SiteHeader />
 
-      <div className="flex flex-col flex-1 h-full min-w-0 overflow-hidden">
-        <Header onMobileMenuOpen={() => setMobileMenuOpen(true)} />
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <PageHeader
+          title="Live APMC Market Prices"
+          subtitle="Compare regional mandi modal rates, distance estimates, and net realization across agricultural hubs."
+          badgeText="APMC Price Benchmarks"
+          icon={<TrendingUp className="w-4 h-4 text-[#FACC15]" />}
+          actionButton={
+            <Link href="/ai-recommendations">
+              <Button className="km-btn-press bg-[#EAB308] hover:bg-[#CA8A04] text-[#1C241E] font-bold text-xs h-11 px-5 rounded-xl gap-2">
+                <Sparkles className="w-4 h-4" />
+                <span>Get AI Recommendation</span>
+              </Button>
+            </Link>
+          }
+        />
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 space-y-6">
-          {/* PAGE HEADER */}
-          <PageHeader
-            title="Live APMC Market Prices"
-            subtitle="Compare today's mandi rates, transport costs, and net realizations across regional agriculture hubs."
-            badgeText="Live Mandi Benchmark"
-            icon={<TrendingUp className="w-4 h-4 text-emerald-400" />}
-            actionButton={
-              <Link href="/ai-recommendations">
-                <Button className="bg-emerald-500 hover:bg-emerald-600 text-teal-950 font-bold text-xs h-11 px-5 rounded-xl shadow-xs gap-2">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Get AI Recommendation</span>
-                </Button>
-              </Link>
-            }
-          />
-
-          {/* CROP QUICK SELECTOR BAR */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Select Crop Commodity:
-              </label>
-              <span className="text-xs text-slate-400 flex items-center gap-1">
-                <Clock className="w-3 h-3 text-emerald-600" />
-                Updated: Today 08:30 AM IST
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-              {cropsList.map((c) => (
-                <button
-                  key={c.name}
-                  onClick={() => setSelectedCrop(c.name)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 border ${
+        {/* Crop Quick Selector */}
+        <div className="space-y-2">
+          <label className="text-xs font-bold uppercase tracking-wider text-[#4A564D] block">
+            Select Commodity
+          </label>
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {cropsList.map((c) => (
+              <button
+                key={c.name}
+                type="button"
+                onClick={() => setSelectedCrop(c.name)}
+                className={`km-btn-press flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors shrink-0 border ${
+                  selectedCrop === c.name
+                    ? "bg-[#14452F] text-white border-[#14452F]"
+                    : "bg-white text-[#1C241E] border-[#DFD9C8] hover:bg-[#EFECE2]"
+                }`}
+              >
+                <span>{c.name}</span>
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-md tabular-nums ${
                     selectedCrop === c.name
-                      ? "bg-emerald-600 text-white border-emerald-500 shadow-xs"
-                      : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-emerald-400"
+                      ? "bg-[#2E7D32] text-white"
+                      : "bg-[#EFECE2] text-[#4A564D]"
                   }`}
                 >
-                  <span>{c.emoji}</span>
-                  <span>{c.name}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded ${selectedCrop === c.name ? "bg-emerald-800 text-emerald-100" : "bg-slate-100 dark:bg-slate-800 text-slate-500"}`}>
-                    {c.rate}
-                  </span>
-                </button>
+                  {c.rate}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Search & Distance Filter */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-4 rounded-2xl border border-[#DFD9C8]">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4A564D]" />
+            <input
+              type="text"
+              placeholder="Search mandi name or city..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full h-11 pl-10 pr-3 bg-[#FAF8F3] border border-[#DFD9C8] rounded-xl text-sm text-[#1C241E] focus:outline-none focus:bg-white focus:border-[#14452F]"
+            />
+          </div>
+
+          <div className="relative">
+            <MapPin className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D98A00]" />
+            <input
+              type="text"
+              value={selectedLocation}
+              onChange={(e) => setSelectedLocation(e.target.value)}
+              className="w-full h-11 pl-10 pr-3 bg-[#FAF8F3] border border-[#DFD9C8] rounded-xl text-sm text-[#1C241E] focus:outline-none focus:bg-white focus:border-[#14452F]"
+              placeholder="Farmer district..."
+            />
+          </div>
+
+          <div className="flex items-center gap-2.5 px-3.5 h-11 bg-[#FAF8F3] border border-[#DFD9C8] rounded-xl text-xs">
+            <Filter className="w-4 h-4 text-[#4A564D] shrink-0" />
+            <span className="font-semibold text-[#4A564D] shrink-0">Radius:</span>
+            <input
+              type="range"
+              min="20"
+              max="400"
+              step="20"
+              value={maxDistance}
+              onChange={(e) => setMaxDistance(Number(e.target.value))}
+              className="w-full accent-[#14452F] cursor-pointer"
+            />
+            <span className="font-bold text-[#14452F] shrink-0 tabular-nums">
+              {maxDistance} km
+            </span>
+          </div>
+        </div>
+
+        {/* Best Mandi Callout */}
+        {bestMandi && (
+          <div className="p-5 rounded-2xl bg-[#14452F] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-[#215B3F]">
+            <div className="flex items-center gap-3.5">
+              <div className="p-2.5 rounded-xl bg-[#2E7D32] text-[#FACC15] shrink-0">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#FDE68A]">
+                  Top Net Realization Option
+                </span>
+                <h2 className="text-lg font-extrabold">
+                  {bestMandi.name} ({bestMandi.distanceKm} km)
+                </h2>
+                <p className="text-xs text-[#CDE0D2] tabular-nums">
+                  Est. Net Realization:{" "}
+                  <strong>₹{bestMandi.estimatedNetRealization?.toLocaleString("en-IN")}</strong>
+                </p>
+              </div>
+            </div>
+
+            <Link href="/ai-recommendations">
+              <Button
+                size="sm"
+                className="km-btn-press bg-[#EAB308] hover:bg-[#CA8A04] text-[#1C241E] font-bold text-xs h-10 px-4 rounded-xl gap-1.5"
+              >
+                <span>View AI Breakdown</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </Link>
+          </div>
+        )}
+
+        {/* APMC Dataset Table */}
+        {csvRows.length > 0 && (
+          <div className="bg-white border border-[#DFD9C8] rounded-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#DFD9C8] flex items-center justify-between">
+              <h2 className="font-heading font-bold text-base text-[#14452F]">
+                Verified APMC Mandi CSV Dataset ({csvRows.length} Records)
+              </h2>
+              <span className="text-xs font-medium text-[#4A564D]">Direct Backend Dataset</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#EFECE2] border-b border-[#DFD9C8] text-xs font-bold uppercase text-[#4A564D]">
+                    <th className="py-3 px-4">Mandi</th>
+                    <th className="py-3 px-4">Crop</th>
+                    <th className="py-3 px-4">District</th>
+                    <th className="py-3 px-4">Modal Price (₹/Quintal)</th>
+                    <th className="py-3 px-4">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFECE2]">
+                  {csvRows.map((r) => (
+                    <tr key={`${r.mandi_name}-${r.crop}-${r.date}`} className="hover:bg-[#FAF8F3]">
+                      <td className="py-3 px-4 font-bold text-[#1C241E]">{r.mandi_name}</td>
+                      <td className="py-3 px-4 font-semibold text-[#14452F]">{r.crop}</td>
+                      <td className="py-3 px-4 text-[#4A564D]">{r.district}</td>
+                      <td className="py-3 px-4 font-extrabold text-[#14452F] tabular-nums">
+                        ₹{r.modal_price.toLocaleString("en-IN")}
+                      </td>
+                      <td className="py-3 px-4 text-[#4A564D] tabular-nums">{r.date}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <h2 className="text-base font-extrabold text-[#1C241E]">
+            Regional Mandi Rankings
+          </h2>
+          <MarketRanking markets={markets} />
+        </div>
+
+        <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-extrabold text-[#1C241E]">
+              APMC Mandi Comparison ({markets.length} Mandis Found)
+            </h2>
+            <span className="text-xs text-[#4A564D] font-medium">Sorted by Net Realization</span>
+          </div>
+
+          {markets.length === 0 ? (
+            <EmptyState
+              title="No Mandis Within Selected Distance"
+              description={`No APMC mandis found within ${maxDistance} km. Try expanding the distance radius slider.`}
+              onResetFilters={() => setMaxDistance(400)}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {markets.map((m) => (
+                <MarketCard key={m.id} market={m} />
               ))}
             </div>
-          </div>
-
-          {/* SEARCH & FILTER BAR */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
-            <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search APMC mandi name or city..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-slate-100"
-              />
-            </div>
-
-            <div className="relative">
-              <MapPin className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-              <input
-                type="text"
-                value={selectedLocation}
-                onChange={(e) => setSelectedLocation(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-slate-100"
-                placeholder="Farmer location..."
-              />
-            </div>
-
-            <div className="flex items-center gap-2 px-3 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs">
-              <Filter className="w-4 h-4 text-slate-400 shrink-0" />
-              <span className="font-semibold text-slate-600 dark:text-slate-300 shrink-0">Radius:</span>
-              <input
-                type="range"
-                min="20"
-                max="400"
-                step="20"
-                value={maxDistance}
-                onChange={(e) => setMaxDistance(Number(e.target.value))}
-                className="w-full accent-emerald-600 cursor-pointer"
-              />
-              <span className="font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
-                {maxDistance} km
-              </span>
-            </div>
-          </div>
-
-          {/* BENCHMARK CROP CARD */}
-          <Card className="bg-gradient-to-r from-teal-900 to-emerald-950 text-white rounded-2xl p-5 border border-teal-800 shadow-md">
-            <CardContent className="p-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="text-3xl">{MOCK_CURRENT_PRODUCE.emoji}</span>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                      Selected Commodity Benchmark
-                    </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/30 text-emerald-200">
-                      {MOCK_CURRENT_PRODUCE.qualityGrade}
-                    </span>
-                  </div>
-                  <h2 className="text-xl font-black">{selectedCrop}</h2>
-                  <p className="text-xs text-teal-200">
-                    Lot Size: <strong>{MOCK_CURRENT_PRODUCE.quantityKg} kg</strong> (5 Quintals)
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-6 text-right">
-                <div>
-                  <span className="text-[11px] font-semibold text-teal-200 block">Yesterday Rate:</span>
-                  <span className="text-sm font-bold text-teal-300 line-through">₹25.50/kg</span>
-                </div>
-
-                <div>
-                  <span className="text-[11px] font-semibold text-emerald-300 block">Today Rate (Mumbai Vashi):</span>
-                  <p className="text-3xl font-black text-amber-300">
-                    ₹27.00 <span className="text-xs font-normal text-teal-200">/kg (+₹1.50 ▲ 5.8%)</span>
-                  </p>
-                </div>
-
-                <Link href="/ai-recommendations">
-                  <Button className="bg-emerald-500 hover:bg-emerald-600 text-teal-950 font-bold text-xs h-10 px-4 rounded-xl gap-1 shadow-xs">
-                    <span>AI Analysis</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Button>
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* BEST MANDI CALLOUT */}
-          {bestMandi && (
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-800 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-white/20 text-amber-300 shrink-0">
-                  <Sparkles className="w-5 h-5 fill-current" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-200">
-                    Best Mandi Option Today
-                  </span>
-                  <h3 className="text-base font-extrabold">{bestMandi.name} ({bestMandi.distanceKm} km)</h3>
-                  <p className="text-xs text-emerald-100">
-                    Top Net Realization: <strong>₹{bestMandi.estimatedNetRealization?.toLocaleString("en-IN")}</strong> (+₹750 net vs local after freight)
-                  </p>
-                </div>
-              </div>
-
-              <Link href="/ai-recommendations">
-                <Button size="sm" className="bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold text-xs h-9 px-4 rounded-xl gap-1">
-                  <span>View Full AI Breakdown</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
-              </Link>
-            </div>
           )}
+        </div>
 
-          {/* RANKING SUMMARY */}
-          <div className="space-y-2">
-            <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-              Regional Mandi Highlights & Rankings
-            </h2>
-            <MarketRanking markets={markets} />
-          </div>
+        <PriceTrend data={historyData} cropName={selectedCrop} />
 
-          {/* MARKETS GRID OR EMPTY STATE */}
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-                APMC Mandi Price Comparison ({markets.length} Mandis Found)
-              </h2>
-              <span className="text-xs text-slate-500 font-medium">Sorted by Net Realization</span>
-            </div>
+        <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] flex items-start gap-2.5 text-xs text-[#854D0E]">
+          <Info className="w-4 h-4 shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            <strong>Notice:</strong> Mandi modal rates and transport quotes reflect regional APMC benchmarks and dataset snapshots. Always confirm final arrival lot pricing with your buyer or mandi commission agent.
+          </p>
+        </div>
+      </main>
 
-            {markets.length === 0 ? (
-              <EmptyState
-                title="No Mandis Within Selected Distance"
-                description={`No APMC mandis found within ${maxDistance} km. Try expanding the distance radius slider.`}
-                onResetFilters={() => setMaxDistance(400)}
-              />
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {markets.map((m) => (
-                  <MarketCard key={m.id} market={m} />
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 7-DAY PRICE TREND CHART */}
-          <PriceTrend data={historyData} cropName={selectedCrop} />
-
-          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200">
-            <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <p className="leading-snug">
-              <strong>Notice:</strong> Mandi prices and freight estimates displayed are based on live APMC mandi indices and sample transport quotes for demonstration. Prices fluctuate based on daily arrival volumes.
-            </p>
-          </div>
-        </main>
-      </div>
+      <SiteFooter />
     </div>
   );
 }

@@ -1,24 +1,13 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Inter } from "next/font/google";
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/inter";
 import { AuthProvider } from "@/lib/auth-context";
 import "./globals.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-heading",
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-});
-
-const inter = Inter({
-  variable: "--font-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
 export const metadata: Metadata = {
-  title: "KisanMarket AI - Sell Smarter. Earn Better.",
+  title: "KisanMarket AI — Direct Agriculture Marketplace & Mandi Intelligence",
   description:
-    "A farmer-focused intelligent agricultural market platform that helps farmers decide WHERE and WHEN to sell their produce by comparing market prices, transportation costs, buyer demand, quality suitability and estimated net realization.",
+    "Connect directly with verified buyers, compare real APMC mandi prices, list farm produce, and get multilingual AI farming guidance across India.",
 };
 
 export default function RootLayout({
@@ -27,11 +16,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html
-      lang="en"
-      className={`${plusJakartaSans.variable} ${inter.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100">
+    <html lang="en" className="h-full antialiased">
+      <body className="min-h-full flex flex-col bg-[#F7F5EE] font-sans text-[#1C241E]">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

@@ -2,7 +2,8 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabaseServerEnv } from '@/lib/supabase-server';
 
-const PUBLIC_ROUTES = ['/login', '/signup'];
+const AUTH_PAGES = ['/login', '/signup'];
+const PROTECTED_ROUTES = ['/dashboard', '/sell-produce', '/ai-recommendations', '/profile-settings'];
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -44,14 +45,19 @@ export async function middleware(request: NextRequest) {
     return supabaseResponse;
   }
 
-  const isPublic = PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  const isAuthPage = AUTH_PAGES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  const isProtected = PROTECTED_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
 
-  if (!user && !isPublic) {
-    return NextResponse.redirect(new URL('/login', request.url));
+  if (!user && isProtected) {
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('next', pathname);
+    return NextResponse.redirect(loginUrl);
   }
 
-  if (user && isPublic) {
-    return NextResponse.redirect(new URL('/', request.url));
+  if (user && isAuthPage) {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
   return supabaseResponse;
