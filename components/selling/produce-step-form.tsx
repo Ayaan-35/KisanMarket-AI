@@ -27,8 +27,8 @@ export function ProduceStepForm({ onComplete }: StepFormProps) {
 
   const estimatedValue = quantityKg * minPricePerKg;
 
-  const nextStep = () => setStep((prev) => (prev < 3 ? ((prev + 1) as any) : prev));
-  const prevStep = () => setStep((prev) => (prev > 1 ? ((prev - 1) as any) : prev));
+  const nextStep = () => setStep((prev) => (prev < 3 ? (prev + 1) as 1 | 2 | 3 : prev));
+  const prevStep = () => setStep((prev) => (prev > 1 ? (prev - 1) as 1 | 2 | 3 : prev));
 
   return (
     <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-md rounded-2xl overflow-hidden">

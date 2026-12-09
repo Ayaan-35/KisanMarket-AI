@@ -1,8 +1,12 @@
 import os
 import sqlite3
-import hashlib
 import secrets
 from typing import Optional, Dict, Any, List
+
+try:
+    import bcrypt
+except ImportError:
+    bcrypt = None
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kisanmarket.db")
 
@@ -67,7 +71,25 @@ def init_db():
         conn.commit()
 
 def hash_password(password: str) -> str:
+    """Hash password using bcrypt. Falls back to SHA-256 if bcrypt not available."""
+    if bcrypt:
+        salt = bcrypt.gensalt(rounds=12)
+        return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
+    # Fallback for environments without bcrypt (not recommended for production)
+    import hashlib
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
+
+def verify_password(password: str, password_hash: str) -> bool:
+    """Verify password against hash. Supports both bcrypt and legacy SHA-256."""
+    if bcrypt:
+        try:
+            return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
+        except ValueError:
+            # Not a bcrypt hash, try legacy
+            pass
+    # Legacy SHA-256 verification
+    import hashlib
+    return hashlib.sha256(password.encode("utf-8")).hexdigest() == password_hash
 
 def create_user(email: str, password: str, full_name: str, mobile: str = "", state: str = "Maharashtra", district: str = "Nashik", village: str = "", preferred_language: str = "HI", crops: str = "Red Onion, Tomato", farm_size: str = "5 Acres") -> Dict[str, Any]:
     pwd_hash = hash_password(password)
@@ -84,17 +106,18 @@ def create_user(email: str, password: str, full_name: str, mobile: str = "", sta
     return get_user_by_token(token)
 
 def authenticate_user(email: str, password: str) -> Optional[Dict[str, Any]]:
-    pwd_hash = hash_password(password)
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM users WHERE email = ? AND password_hash = ?", (email.lower().strip(), pwd_hash))
+        cursor.execute("SELECT * FROM users WHERE email = ?", (email.lower().strip(),))
         row = cursor.fetchone()
         if not row:
+            return None
+        if not verify_password(password, row["password_hash"]):
             return None
         token = secrets.token_hex(32)
         cursor.execute("UPDATE users SET token = ? WHERE id = ?", (token, row["id"]))
         conn.commit()
-        return get_user_by_token(token)
+    return get_user_by_token(token)
 
 def get_user_by_token(token: str) -> Optional[Dict[str, Any]]:
     if not token:
@@ -121,7 +144,7 @@ def update_user_profile(user_id: int, full_name: str, mobile: str, state: str, d
             WHERE user_id = ?
         """, (full_name, mobile, state, district, village, preferred_language, crops, farm_size, user_id))
         conn.commit()
-    
+
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT token FROM users WHERE id = ?", (user_id,))

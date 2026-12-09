@@ -40,7 +40,7 @@ export default function AIRecommendationsPage() {
   const [qualityGrade, setQualityGrade] = useState("Grade A");
   const [location, setLocation] = useState("Nashik, Maharashtra");
 
-  const [rec, setRec] = useState<SellRecommendation>(MOCK_AI_RECOMMENDATION as any);
+  const [rec, setRec] = useState<SellRecommendation>(MOCK_AI_RECOMMENDATION as SellRecommendation);
   const [historyData, setHistoryData] = useState<HistoricalPrice[]>([]);
 
   useEffect(() => {
@@ -206,7 +206,7 @@ export default function AIRecommendationsPage() {
                 </div>
               </div>
 
-              <RecommendationBreakdown recommendation={rec as any} />
+              <RecommendationBreakdown recommendation={rec} />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs shadow-2xs">
@@ -249,7 +249,7 @@ export default function AIRecommendationsPage() {
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {rec.reasons.map((reason, idx) => (
+                  {rec.reasons.map((reason: string, idx: number) => (
                     <div
                       key={idx}
                       className="flex items-start gap-3 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs text-xs"
@@ -271,7 +271,7 @@ export default function AIRecommendationsPage() {
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {rec.alternativeMarkets.map((alt) => (
+                  {rec.alternativeMarkets.map((alt: { name: string; distanceKm: number; estimatedNet: number }) => (
                     <div
                       key={alt.name}
                       className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs"

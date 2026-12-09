@@ -23,6 +23,6 @@ export const recommendationService = {
       // Graceful fallback to mock data layer
     }
 
-    return MOCK_AI_RECOMMENDATION as any;
+    return MOCK_AI_RECOMMENDATION as SellRecommendation;
   },
 };

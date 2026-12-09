@@ -15,8 +15,8 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MOCK_FARMER } from "@/lib/mock-data";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAuth } from "@/lib/auth-context";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 interface SidebarProps {
   currentRoute?: string;
@@ -25,6 +25,11 @@ interface SidebarProps {
 
 export function Sidebar({ className }: SidebarProps) {
   const pathname = usePathname() || "/";
+  const { user } = useAuth();
+  const displayName = user?.full_name || "Farmer";
+  const displayDistrict = user?.district || "Nashik";
+  const displayState = user?.state || "Maharashtra";
+  const initial = displayName[0] ? displayName[0].toUpperCase() : "F";
 
   const navItems = [
     { label: "Dashboard", href: "/", icon: LayoutDashboard, badge: null },
@@ -121,8 +126,8 @@ export function Sidebar({ className }: SidebarProps) {
           <span>Active FPO Hub</span>
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
         </div>
-        <p className="text-teal-200/90 font-medium truncate">{MOCK_FARMER.fpoName}</p>
-        <p className="text-[10px] text-teal-400/80">{MOCK_FARMER.hubRegion}</p>
+        <p className="text-teal-200/90 font-medium truncate">{displayDistrict} APMC Hub</p>
+        <p className="text-[10px] text-teal-400/80">{displayState}</p>
       </div>
 
       {/* Bottom Profile Section */}
@@ -133,17 +138,16 @@ export function Sidebar({ className }: SidebarProps) {
         >
           <div className="flex items-center gap-3 min-w-0">
             <Avatar className="h-9 w-9 border-2 border-emerald-500/60">
-              <AvatarImage src={MOCK_FARMER.avatarUrl} alt={MOCK_FARMER.name} />
               <AvatarFallback className="bg-emerald-800 text-white font-bold">
-                {MOCK_FARMER.name[0]}
+                {initial}
               </AvatarFallback>
             </Avatar>
             <div className="flex flex-col min-w-0">
               <span className="text-sm font-semibold text-white truncate">
-                {MOCK_FARMER.name} Ji
+                {displayName} Ji
               </span>
               <span className="text-[11px] text-teal-300/80 truncate">
-                {MOCK_FARMER.location}
+                {displayDistrict}, {displayState}
               </span>
             </div>
           </div>

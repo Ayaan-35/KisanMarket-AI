@@ -1,24 +1,25 @@
 import { Mandi, HistoricalPrice } from "@/lib/types";
 import { MOCK_MARKETS, MOCK_PRICE_TRENDS } from "@/lib/mock-data";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
+const API_BASE = "/api";
 
 export const mandiService = {
   async getMarkets(params?: { crop?: string; maxDistance?: number; search?: string }): Promise<Mandi[]> {
     try {
       const crop = params?.crop || "Tomato";
-      const res = await fetch(`${API_BASE}/api/mandi-prices?crop=${encodeURIComponent(crop)}&district=Nashik`, { cache: "no-store" });
+      const res = await fetch(`${API_BASE}/mandi-prices?crop=${encodeURIComponent(crop)}&district=Nashik`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         if (data && !data.error) {
           // Live API data successfully fetched from FastAPI
+          return data as Mandi[];
         }
       }
     } catch {
       // Graceful fallback to mock data layer
     }
 
-    let markets = MOCK_MARKETS as any[];
+    let markets = MOCK_MARKETS as Mandi[];
     if (params?.maxDistance) {
       markets = markets.filter((m) => m.distanceKm <= params.maxDistance!);
     }
@@ -31,14 +32,17 @@ export const mandiService = {
 
   async getHistoricalPrices(crop: string = "Red Onion"): Promise<HistoricalPrice[]> {
     try {
-      const res = await fetch(`${API_BASE}/api/mandi-prices?crop=${encodeURIComponent(crop)}&district=Nashik`, { cache: "no-store" });
+      const res = await fetch(`${API_BASE}/mandi-prices?crop=${encodeURIComponent(crop)}&district=Nashik`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         if (data && !data.error) {
+          // Map the API response to HistoricalPrice format
+          const currentPrice = data.current_modal_price_per_quintal / 10;
+          const avgPrice = data["7_day_average_price"] / 10;
           return [
-            { date: "Current", price: data.current_modal_price_per_quintal / 10, volume: 1000 },
-            { date: "7-Day Avg", price: data["7_day_average_price"] / 10, volume: 950 },
-          ] as any[];
+            { date: "Current", dayName: "Today", "Mumbai Vashi APMC": currentPrice, "Nashik APMC": currentPrice, "Pune APMC": currentPrice },
+            { date: "7-Day Avg", dayName: "Week", "Mumbai Vashi APMC": avgPrice, "Nashik APMC": avgPrice, "Pune APMC": avgPrice },
+          ] as HistoricalPrice[];
         }
       }
     } catch {
@@ -50,7 +54,7 @@ export const mandiService = {
 
   async getFastApiPriceTrends(crop: string = "Tomato", district: string = "Nashik") {
     try {
-      const res = await fetch(`${API_BASE}/api/mandi-prices?crop=${encodeURIComponent(crop)}&district=${encodeURIComponent(district)}`, { cache: "no-store" });
+      const res = await fetch(`${API_BASE}/mandi-prices?crop=${encodeURIComponent(crop)}&district=${encodeURIComponent(district)}`, { cache: "no-store" });
       if (res.ok) {
         return await res.json();
       }
@@ -62,7 +66,7 @@ export const mandiService = {
 
   async getFastApiNearbyMandis(lat: number = 19.9975, lon: number = 73.7898, topK: number = 3) {
     try {
-      const res = await fetch(`${API_BASE}/api/nearby-mandis?lat=${lat}&lon=${lon}&top_k=${topK}`, { cache: "no-store" });
+      const res = await fetch(`${API_BASE}/nearby-mandis?lat=${lat}&lon=${lon}&top_k=${topK}`, { cache: "no-store" });
       if (res.ok) {
         return await res.json();
       }

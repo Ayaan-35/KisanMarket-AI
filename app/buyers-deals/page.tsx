@@ -21,9 +21,16 @@ export default function BuyersDealsPage() {
   const [verifiedOnly, setVerifiedOnly] = useState(true);
   const [sortBy, setSortBy] = useState<"rate" | "recommended" | "rating">("recommended");
 
-  const [buyers, setBuyers] = useState<Buyer[]>(MOCK_BUYERS as any);
+  const [buyers, setBuyers] = useState<Buyer[]>(MOCK_BUYERS as Buyer[]);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
-  const [selectedBuyerDeal, setSelectedBuyerDeal] = useState<any>(null);
+  const [selectedBuyerDeal, setSelectedBuyerDeal] = useState<{
+    marketName: string;
+    buyerName?: string;
+    crop?: string;
+    quantityKg?: number;
+    pricePerKg?: number;
+    estimatedNet?: number;
+  } | null>(null);
 
   useEffect(() => {
     async function loadBuyers() {
@@ -52,8 +59,9 @@ export default function BuyersDealsPage() {
       marketName: buyer.location,
       buyerName: `${buyer.name} (${buyer.company})`,
       crop: buyer.crop,
+      quantityKg: buyer.requiredQuantityKg,
       pricePerKg: buyer.offeredPricePerKg,
-      estimatedNet: Math.round(buyer.offeredPricePerKg * 500 - 950),
+      estimatedNet: Math.round(buyer.offeredPricePerKg * buyer.requiredQuantityKg - 950),
     });
     setBookingModalOpen(true);
   };
@@ -91,7 +99,7 @@ export default function BuyersDealsPage() {
             <div className="relative">
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
+                onChange={(e) => setSortBy(e.target.value as "rate" | "recommended" | "rating")}
                 className="w-full p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-slate-100 cursor-pointer"
               >
                 <option value="recommended">Sort: AI Recommended First</option>
@@ -156,7 +164,7 @@ export default function BuyersDealsPage() {
           <DealBookingModal
             isOpen={bookingModalOpen}
             onClose={() => setBookingModalOpen(false)}
-            dealData={selectedBuyerDeal}
+            dealData={selectedBuyerDeal || undefined}
           />
         </main>
       </div>

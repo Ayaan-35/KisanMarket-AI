@@ -1,10 +1,11 @@
 import React from "react";
 import { Recommendation } from "@/lib/mock-data";
+import { SellRecommendation } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Layers, Info, CheckCircle2, TrendingUp } from "lucide-react";
 
 interface RecommendationBreakdownProps {
-  recommendation: Recommendation;
+  recommendation: Recommendation | SellRecommendation;
 }
 
 export function RecommendationBreakdown({ recommendation }: RecommendationBreakdownProps) {

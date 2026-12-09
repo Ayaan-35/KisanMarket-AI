@@ -16,8 +16,8 @@ import {
   MapPin,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MOCK_FARMER } from "@/lib/mock-data";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAuth } from "@/lib/auth-context";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 interface MobileNavProps {
   isOpen: boolean;
@@ -27,6 +27,11 @@ interface MobileNavProps {
 
 export function MobileNav({ isOpen, onClose }: MobileNavProps) {
   const pathname = usePathname() || "/";
+  const { user } = useAuth();
+  const displayName = user?.full_name || "Farmer";
+  const displayDistrict = user?.district || "Nashik";
+  const displayState = user?.state || "Maharashtra";
+  const initial = displayName[0] ? displayName[0].toUpperCase() : "F";
 
   if (!isOpen) return null;
 
@@ -73,7 +78,7 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
         <div className="p-3 bg-teal-900/50 border-b border-teal-900/80">
           <div className="flex items-center gap-2 text-xs text-emerald-300">
             <MapPin className="w-4 h-4 shrink-0" />
-            <span className="truncate">{MOCK_FARMER.hubRegion}</span>
+            <span className="truncate">{displayDistrict} APMC Hub</span>
           </div>
         </div>
 
@@ -117,17 +122,16 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
             className="flex items-center gap-3"
           >
             <Avatar className="h-10 w-10 border-2 border-emerald-500">
-              <AvatarImage src={MOCK_FARMER.avatarUrl} alt={MOCK_FARMER.name} />
               <AvatarFallback className="bg-emerald-800 text-white">
-                {MOCK_FARMER.name[0]}
+                {initial}
               </AvatarFallback>
             </Avatar>
             <div className="flex flex-col min-w-0">
               <span className="text-sm font-bold text-white truncate">
-                {MOCK_FARMER.name} Ji
+                {displayName} Ji
               </span>
               <span className="text-xs text-teal-300 truncate">
-                {MOCK_FARMER.fpoName}
+                {displayDistrict}, {displayState}
               </span>
             </div>
           </Link>

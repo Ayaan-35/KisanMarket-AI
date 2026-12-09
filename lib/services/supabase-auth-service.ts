@@ -1,0 +1,225 @@
+import { getSupabaseBrowserClient, FarmerProfile } from "@/lib/supabase";
+
+export interface SupabaseUserProfile extends FarmerProfile {}
+
+export interface SignupPayload {
+  email: string;
+  password: string;
+  full_name: string;
+  mobile?: string;
+  state?: string;
+  district?: string;
+  village?: string;
+  preferred_language?: string;
+  crops?: string;
+  farm_size?: string;
+}
+
+export interface SignupResult {
+  success: boolean;
+  user: SupabaseUserProfile | null;
+  error: string | null;
+  requiresEmailConfirmation?: boolean;
+  message?: string;
+}
+
+const isDev = process.env.NODE_ENV === "development";
+
+function sanitizeForLog(body: unknown): unknown {
+  if (!body || typeof body !== "object") return body;
+  const clone = { ...(body as Record<string, unknown>) };
+  for (const key of Object.keys(clone)) {
+    const lower = key.toLowerCase();
+    if (lower.includes("password") || lower.includes("token") || lower.includes("secret") || lower.includes("key")) {
+      clone[key] = "[REDACTED]";
+    }
+  }
+  return clone;
+}
+
+async function postAuthApi<T>(url: string, method: "GET" | "POST" | "PUT", body?: unknown): Promise<T> {
+  if (isDev) {
+    console.debug("[Auth Debug] Request:", {
+      url,
+      method,
+      payload: sanitizeForLog(body),
+    });
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      cache: "no-store",
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch (networkErr: unknown) {
+    if (isDev) {
+      console.error("[Auth Debug] Network Exception:", {
+        url,
+        method,
+        error: networkErr instanceof Error ? networkErr.message : String(networkErr),
+      });
+    }
+    throw new Error("Unable to connect to the server. Please check your internet connection and try again.");
+  }
+
+  let data: any = null;
+  try {
+    data = await response.json();
+  } catch {
+    if (isDev) {
+      console.error("[Auth Debug] Non-JSON Response:", { url, method, status: response.status });
+    }
+    throw new Error(`Server returned an invalid response (HTTP ${response.status}).`);
+  }
+
+  if (isDev) {
+    console.debug("[Auth Debug] Response:", {
+      url,
+      method,
+      status: response.status,
+      body: sanitizeForLog(data),
+    });
+  }
+
+  if (!response.ok || data?.success === false) {
+    throw new Error(data?.error || data?.detail || data?.message || `Request failed (HTTP ${response.status})`);
+  }
+
+  return data as T;
+}
+
+export const supabaseAuthService = {
+  async signup(data: SignupPayload): Promise<SignupResult> {
+    try {
+      const result = await postAuthApi<{
+        success: boolean;
+        user: SupabaseUserProfile | null;
+        requiresEmailConfirmation?: boolean;
+        message?: string;
+      }>("/api/auth/supabase/signup", "POST", data);
+
+      // Sync browser SSR client cookies if immediately authenticated
+      if (!result.requiresEmailConfirmation) {
+        const client = getSupabaseBrowserClient();
+        if (client) {
+          await client.auth.getSession().catch(() => null);
+        }
+      }
+
+      return {
+        success: true,
+        user: result.user || null,
+        error: null,
+        requiresEmailConfirmation: Boolean(result.requiresEmailConfirmation),
+        message: result.message,
+      };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Registration failed. Please try again.";
+      return { success: false, user: null, error: message };
+    }
+  },
+
+  async login(
+    email: string,
+    password: string,
+    rememberMe: boolean = true
+  ): Promise<{ success: boolean; user: SupabaseUserProfile | null; error: string | null }> {
+    try {
+      const result = await postAuthApi<{ success: boolean; user: SupabaseUserProfile | null }>(
+        "/api/auth/supabase/login",
+        "POST",
+        { email, password, rememberMe }
+      );
+
+      const client = getSupabaseBrowserClient();
+      if (client) {
+        await client.auth.getSession().catch(() => null);
+      }
+
+      return {
+        success: true,
+        user: result.user || null,
+        error: null,
+      };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Login failed. Please try again.";
+      return { success: false, user: null, error: message };
+    }
+  },
+
+  async forgotPassword(email: string): Promise<{ success: boolean; message?: string; error: string | null }> {
+    try {
+      const result = await postAuthApi<{ success: boolean; message?: string }>(
+        "/api/auth/supabase/forgot-password",
+        "POST",
+        { email }
+      );
+      return { success: true, message: result.message, error: null };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to send password reset email.";
+      return { success: false, error: message };
+    }
+  },
+
+  async resetPassword(password: string): Promise<{ success: boolean; message?: string; error: string | null }> {
+    try {
+      const result = await postAuthApi<{ success: boolean; message?: string }>(
+        "/api/auth/supabase/reset-password",
+        "POST",
+        { password }
+      );
+      return { success: true, message: result.message, error: null };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to update password.";
+      return { success: false, error: message };
+    }
+  },
+
+  async getCurrentUser(): Promise<{ user: SupabaseUserProfile | null; error: string | null }> {
+    try {
+      const result = await postAuthApi<{ success: boolean; user: SupabaseUserProfile | null }>(
+        "/api/auth/supabase/me",
+        "GET"
+      );
+      return { user: result.user || null, error: null };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to get current user";
+      return { user: null, error: message };
+    }
+  },
+
+  async updateProfile(
+    _userId: string,
+    data: Partial<SupabaseUserProfile>
+  ): Promise<{ success: boolean; user: SupabaseUserProfile | null; error: string | null }> {
+    try {
+      const result = await postAuthApi<{ success: boolean; user: SupabaseUserProfile | null }>(
+        "/api/auth/supabase/profile",
+        "PUT",
+        data
+      );
+      return { success: true, user: result.user || null, error: null };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to update profile";
+      return { success: false, user: null, error: message };
+    }
+  },
+
+  async logout(): Promise<{ success: boolean; error: string | null }> {
+    try {
+      await postAuthApi<{ success: boolean }>("/api/auth/supabase/logout", "POST");
+      const client = getSupabaseBrowserClient();
+      if (client) {
+        await client.auth.signOut().catch(() => null);
+      }
+      return { success: true, error: null };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Logout failed";
+      return { success: false, error: message };
+    }
+  },
+};

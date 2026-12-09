@@ -39,7 +39,21 @@ import { Mandi } from "./types";
 export type Market = Mandi;
 
 export interface Recommendation {
-  recommendedMarket: Market;
+  recommendedMarket: {
+    id: string;
+    name: string;
+    location: string;
+    pricePerKg: number;
+    pricePerQuintal: number;
+    priceChange: number;
+    priceTrend: "up" | "down" | "stable";
+    distanceKm: number;
+    transportCostEst: number;
+    demandLevel: string;
+    isRecommended?: boolean;
+    estimatedNetRealization?: number;
+    lastUpdated?: string;
+  };
   timingAdvice: "SELL NOW (Peak 48h Window)" | "HOLD 24-48 HOURS" | "SELL IMMEDIATELY";
   estimatedNetRealization: number;
   netRealizationPerKg: number;

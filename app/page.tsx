@@ -30,26 +30,26 @@ export default function FarmerDashboard() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCrop, setSelectedCrop] = useState("Red Onion");
 
-  const [markets, setMarkets] = useState<Mandi[]>(MOCK_MARKETS as any);
-  const [buyers, setBuyers] = useState<Buyer[]>(MOCK_BUYERS as any);
+  const [markets, setMarkets] = useState<Mandi[]>(MOCK_MARKETS as Mandi[]);
+  const [buyers, setBuyers] = useState<Buyer[]>(MOCK_BUYERS as Buyer[]);
   const [historyData, setHistoryData] = useState<HistoricalPrice[]>(MOCK_PRICE_TRENDS);
   const [userListings, setUserListings] = useState<SellListing[]>([]);
 
   const farmerData = {
-    id: `FARMER-${user?.user_id || 1}`,
-    name: user?.full_name || "Nitesh Vishwakarma",
-    location: `${user?.village || "Nashik Rural"}, ${user?.district || "Nashik"}`,
-    village: user?.village || "Nashik Rural",
+    id: `FARMER-${user?.user_id || "GUEST"}`,
+    name: user?.full_name || "Farmer",
+    location: user?.village ? `${user.village}, ${user.district || "Nashik"}` : user?.district || "Nashik",
+    village: user?.village || "",
     district: user?.district || "Nashik",
     state: user?.state || "Maharashtra",
     hubRegion: `${user?.district || "Nashik"} APMC Hub`,
     fpoName: "Sahyadri Farmers Producer Co.",
     avatarUrl: "",
     language: (user?.preferred_language as "EN" | "HI" | "MR") || "HI",
-    phone: user?.mobile || "+91-9876543210",
+    phone: user?.mobile || "",
     preferredCrops: user?.crops ? user.crops.split(",").map((c) => c.trim()) : ["Red Onion", "Tomato"],
     preferredMarkets: ["Mumbai Vashi APMC", "Nashik APMC"],
-    farmSizeAcres: 5,
+    farmSizeAcres: parseInt(user?.farm_size || "5", 10) || 5,
     soilType: "Black Alluvial",
     irrigationSource: "Drip Irrigation",
   };
@@ -141,11 +141,11 @@ export default function FarmerDashboard() {
             </div>
           </div>
 
-          <MarketSnapshot markets={markets as any} />
+          <MarketSnapshot markets={markets} />
 
           <PriceTrend data={historyData} cropName={selectedCrop} />
 
-          <BuyerMatches buyers={buyers as any} />
+          <BuyerMatches buyers={buyers} />
 
           <footer className="pt-6 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 space-y-1">
             <p className="font-semibold text-slate-700 dark:text-slate-300">

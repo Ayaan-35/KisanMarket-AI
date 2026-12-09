@@ -20,9 +20,9 @@ export const aiAssistantService = {
     farmSize?: string,
     crops?: string
   ): Promise<AdvisoryResponse | null> {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
+    const baseUrl = "/api";
     try {
-      const res = await fetch(`${baseUrl}/api/advisory-bot`, {
+      const res = await fetch(`${baseUrl}/advisory-bot`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

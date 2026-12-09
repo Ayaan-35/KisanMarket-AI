@@ -24,7 +24,7 @@ export default function MarketPricesPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [maxDistance, setMaxDistance] = useState<number>(300);
 
-  const [markets, setMarkets] = useState<Mandi[]>(MOCK_MARKETS as any);
+  const [markets, setMarkets] = useState<Mandi[]>(MOCK_MARKETS as Mandi[]);
   const [historyData, setHistoryData] = useState<HistoricalPrice[]>([]);
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export default function MarketPricesPage() {
     { name: "Wheat (Lokwan)", emoji: "🌾", rate: "₹31.00/kg" },
   ];
 
-  const bestMandi = markets.find((m) => m.isRecommended) || markets[0] || (MOCK_MARKETS[0] as any);
+  const bestMandi = markets.find((m) => m.isRecommended) || markets[0] || MOCK_MARKETS[0];
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950">

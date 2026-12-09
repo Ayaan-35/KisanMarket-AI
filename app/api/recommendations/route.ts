@@ -1,33 +1,28 @@
-import { NextResponse } from "next/server";
-import { MOCK_AI_RECOMMENDATION } from "@/lib/mock-data";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function GET() {
-  return NextResponse.json({
-    success: true,
-    data: MOCK_AI_RECOMMENDATION,
-  });
-}
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const authHeader = request.headers.get("authorization");
     const body = await request.json();
-    const { crop = "Red Onion", quantityKg = 500, qualityGrade = "Grade A" } = body;
-
-    const rate = crop.toLowerCase().includes("tomato") ? 18.5 : crop.toLowerCase().includes("potato") ? 22 : 27;
-    const gross = quantityKg * rate;
-    const freight = 950;
-    const net = gross - freight - 250;
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        ...MOCK_AI_RECOMMENDATION,
-        estimatedNetRealization: net,
-        grossTerminalValue: gross,
-        netRealizationPerKg: Number((net / quantityKg).toFixed(2)),
+    const response = await fetch(`${API_BASE}/api/recommendations`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(authHeader ? { Authorization: authHeader } : {}),
       },
+      body: JSON.stringify(body),
+      cache: "no-store",
     });
-  } catch {
-    return NextResponse.json({ success: true, data: MOCK_AI_RECOMMENDATION });
+
+    const data = await response.json();
+    return NextResponse.json(data, { status: response.status });
+  } catch (error) {
+    console.error("Recommendations proxy error:", error);
+    return NextResponse.json(
+      { success: false, detail: "Internal server error" },
+      { status: 500 }
+    );
   }
 }

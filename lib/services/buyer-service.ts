@@ -1,7 +1,7 @@
 import { Buyer } from "@/lib/types";
 import { MOCK_BUYERS } from "@/lib/mock-data";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
+const API_BASE = "/api";
 
 export const buyerService = {
   async getBuyers(params?: { crop?: string; verifiedOnly?: boolean; search?: string }): Promise<Buyer[]> {
@@ -9,7 +9,7 @@ export const buyerService = {
       const crop = params?.crop || "Tomato";
       const district = "Nashik";
       const res = await fetch(
-        `${API_BASE}/api/buyer-matches?crop=${encodeURIComponent(crop)}&quantity=100&district=${encodeURIComponent(district)}`,
+        `${API_BASE}/buyer-matches?crop=${encodeURIComponent(crop)}&quantity=100&district=${encodeURIComponent(district)}`,
         { cache: "no-store" }
       );
       if (res.ok) {
@@ -57,7 +57,7 @@ export const buyerService = {
   async getFastApiBuyerMatches(crop: string = "Tomato", quantity: number = 100, district: string = "Nashik") {
     try {
       const res = await fetch(
-        `${API_BASE}/api/buyer-matches?crop=${encodeURIComponent(crop)}&quantity=${quantity}&district=${encodeURIComponent(district)}`,
+        `${API_BASE}/buyer-matches?crop=${encodeURIComponent(crop)}&quantity=${quantity}&district=${encodeURIComponent(district)}`,
         { cache: "no-store" }
       );
       if (res.ok) {
