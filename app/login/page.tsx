@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
+import { AuthApiError } from "@/lib/services/supabase-auth-service";
 import {
   Sprout,
   Lock,
@@ -15,11 +16,12 @@ import {
   EyeOff,
   CheckCircle2,
   ArrowLeft,
+  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function LoginPage() {
-  const { login, forgotPassword } = useAuth();
+  const { login, forgotPassword, resendConfirmation } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -27,8 +29,19 @@ export default function LoginPage() {
   const [forgotMode, setForgotMode] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [error, setError] = useState("");
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [isResending, setIsResending] = useState(false);
   const [success, setSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -45,6 +58,7 @@ export default function LoginPage() {
 
     setError("");
     setSuccess("");
+    setUnconfirmedEmail(null);
 
     const trimmedEmail = email.toLowerCase().trim();
     if (!trimmedEmail || !password) {
@@ -62,17 +76,20 @@ export default function LoginPage() {
     try {
       await login(trimmedEmail, password, rememberMe);
     } catch (err: unknown) {
+      const apiErr = err instanceof AuthApiError ? err : null;
       const rawMessage = err instanceof Error ? err.message : "";
       let errorMessage = "Failed to log in. Please check your credentials.";
-      if (rawMessage) {
+      if (apiErr?.code === "email_not_confirmed" || rawMessage.includes("Email not confirmed") || rawMessage.includes("not verified yet")) {
+        setUnconfirmedEmail(trimmedEmail);
+        errorMessage = rawMessage || "Your email is not verified yet. Please verify your email or resend the confirmation link.";
+      } else if (rawMessage) {
         if (
+          apiErr?.code === "invalid_credentials" ||
           rawMessage.includes("Invalid login credentials") ||
           rawMessage.includes("Invalid email or password")
         ) {
           errorMessage = "Invalid email or password. Please check your credentials and try again.";
-        } else if (rawMessage.includes("Email not confirmed") || rawMessage.includes("verify your email")) {
-          errorMessage = "Please verify your email address before logging in.";
-        } else if (rawMessage.includes("Too many requests")) {
+        } else if (apiErr?.code === "rate_limit" || rawMessage.includes("Too many requests")) {
           errorMessage = "Too many login attempts. Please try again later.";
         } else if (rawMessage.includes("Network") || rawMessage.includes("Failed to fetch")) {
           errorMessage = "Network error. Please check your connection and try again.";
@@ -85,12 +102,33 @@ export default function LoginPage() {
     }
   };
 
+  const handleResendConfirmation = async () => {
+    if (!unconfirmedEmail || isResending || resendCooldown > 0) return;
+    setIsResending(true);
+    setError("");
+    setSuccess("");
+    try {
+      const res = await resendConfirmation(unconfirmedEmail);
+      setSuccess(res.message);
+      setResendCooldown(res.retryAfterSeconds || 60);
+    } catch (err: unknown) {
+      const apiErr = err instanceof AuthApiError ? err : null;
+      if (apiErr?.retryAfterSeconds) {
+        setResendCooldown(apiErr.retryAfterSeconds);
+      }
+      setError(err instanceof Error ? err.message : "Failed to resend confirmation email.");
+    } finally {
+      setIsResending(false);
+    }
+  };
+
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
 
     setError("");
     setSuccess("");
+    setUnconfirmedEmail(null);
 
     const targetEmail = (resetEmail || email).toLowerCase().trim();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -129,9 +167,30 @@ export default function LoginPage() {
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 p-3 bg-red-950/60 border border-red-800 rounded-xl text-red-300 text-xs">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
-            <span>{error}</span>
+          <div className="p-3 bg-red-950/60 border border-red-800 rounded-xl text-red-300 text-xs space-y-2">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+              <span>{error}</span>
+            </div>
+            {unconfirmedEmail && (
+              <div className="pl-6">
+                <button
+                  type="button"
+                  disabled={isResending || resendCooldown > 0}
+                  onClick={handleResendConfirmation}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-[11px] disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isResending ? "animate-spin" : ""}`} />
+                  <span>
+                    {isResending
+                      ? "Sending..."
+                      : resendCooldown > 0
+                      ? `Resend Confirmation (${resendCooldown}s)`
+                      : "Resend Confirmation Email"}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 

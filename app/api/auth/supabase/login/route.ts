@@ -44,17 +44,25 @@ export async function POST(request: NextRequest) {
 
     if (authError) {
       let errorMessage = authError.message;
+      let code = "auth_error";
+      let statusCode = 401;
       const lower = authError.message.toLowerCase();
+      const authErrCode = (authError as { code?: string }).code || "";
+
       if (lower.includes("invalid login credentials")) {
+        code = "invalid_credentials";
         errorMessage = "Invalid email or password. Please check your credentials and try again.";
-      } else if (lower.includes("email not confirmed")) {
-        errorMessage = "Please verify your email address before logging in.";
-      } else if (lower.includes("too many requests")) {
+      } else if (authErrCode === "email_not_confirmed" || lower.includes("email not confirmed")) {
+        code = "email_not_confirmed";
+        errorMessage = "Your email is not verified yet. Please verify your email or resend the confirmation link.";
+      } else if (lower.includes("too many requests") || lower.includes("rate limit")) {
+        code = "rate_limit";
+        statusCode = 429;
         errorMessage = "Too many login attempts. Please try again later.";
       }
       return NextResponse.json(
-        { success: false, error: errorMessage },
-        { status: 401 }
+        { success: false, code, error: errorMessage },
+        { status: statusCode }
       );
     }
 

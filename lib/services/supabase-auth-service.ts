@@ -19,8 +19,24 @@ export interface SignupResult {
   success: boolean;
   user: SupabaseUserProfile | null;
   error: string | null;
+  code?: string;
+  retryAfterSeconds?: number;
   requiresEmailConfirmation?: boolean;
   message?: string;
+}
+
+export class AuthApiError extends Error {
+  code?: string;
+  status?: number;
+  retryAfterSeconds?: number;
+
+  constructor(message: string, opts?: { code?: string; status?: number; retryAfterSeconds?: number }) {
+    super(message);
+    this.name = "AuthApiError";
+    this.code = opts?.code;
+    this.status = opts?.status;
+    this.retryAfterSeconds = opts?.retryAfterSeconds;
+  }
 }
 
 const isDev = process.env.NODE_ENV === "development";
@@ -63,7 +79,10 @@ async function postAuthApi<T>(url: string, method: "GET" | "POST" | "PUT", body?
         error: networkErr instanceof Error ? networkErr.message : String(networkErr),
       });
     }
-    throw new Error("Unable to connect to the server. Please check your internet connection and try again.");
+    throw new AuthApiError(
+      "Unable to connect to the server. Please check your internet connection and try again.",
+      { code: "network_error" }
+    );
   }
 
   let data: any = null;
@@ -73,7 +92,10 @@ async function postAuthApi<T>(url: string, method: "GET" | "POST" | "PUT", body?
     if (isDev) {
       console.error("[Auth Debug] Non-JSON Response:", { url, method, status: response.status });
     }
-    throw new Error(`Server returned an invalid response (HTTP ${response.status}).`);
+    throw new AuthApiError(`Server returned an invalid response (HTTP ${response.status}).`, {
+      status: response.status,
+      code: "invalid_response",
+    });
   }
 
   if (isDev) {
@@ -86,7 +108,14 @@ async function postAuthApi<T>(url: string, method: "GET" | "POST" | "PUT", body?
   }
 
   if (!response.ok || data?.success === false) {
-    throw new Error(data?.error || data?.detail || data?.message || `Request failed (HTTP ${response.status})`);
+    throw new AuthApiError(
+      data?.error || data?.detail || data?.message || `Request failed (HTTP ${response.status})`,
+      {
+        code: data?.code,
+        status: response.status,
+        retryAfterSeconds: data?.retryAfterSeconds,
+      }
+    );
   }
 
   return data as T;
@@ -102,7 +131,6 @@ export const supabaseAuthService = {
         message?: string;
       }>("/api/auth/supabase/signup", "POST", data);
 
-      // Sync browser SSR client cookies if immediately authenticated
       if (!result.requiresEmailConfirmation) {
         const client = getSupabaseBrowserClient();
         if (client) {
@@ -118,6 +146,15 @@ export const supabaseAuthService = {
         message: result.message,
       };
     } catch (err: unknown) {
+      if (err instanceof AuthApiError) {
+        return {
+          success: false,
+          user: null,
+          error: err.message,
+          code: err.code,
+          retryAfterSeconds: err.retryAfterSeconds,
+        };
+      }
       const message = err instanceof Error ? err.message : "Registration failed. Please try again.";
       return { success: false, user: null, error: message };
     }
@@ -127,7 +164,7 @@ export const supabaseAuthService = {
     email: string,
     password: string,
     rememberMe: boolean = true
-  ): Promise<{ success: boolean; user: SupabaseUserProfile | null; error: string | null }> {
+  ): Promise<{ success: boolean; user: SupabaseUserProfile | null; error: string | null; code?: string }> {
     try {
       const result = await postAuthApi<{ success: boolean; user: SupabaseUserProfile | null }>(
         "/api/auth/supabase/login",
@@ -146,8 +183,40 @@ export const supabaseAuthService = {
         error: null,
       };
     } catch (err: unknown) {
+      if (err instanceof AuthApiError) {
+        return { success: false, user: null, error: err.message, code: err.code };
+      }
       const message = err instanceof Error ? err.message : "Login failed. Please try again.";
       return { success: false, user: null, error: message };
+    }
+  },
+
+  async resendConfirmation(
+    email: string
+  ): Promise<{ success: boolean; message?: string; error: string | null; code?: string; retryAfterSeconds?: number }> {
+    try {
+      const result = await postAuthApi<{ success: boolean; message?: string; retryAfterSeconds?: number }>(
+        "/api/auth/supabase/resend-confirmation",
+        "POST",
+        { email }
+      );
+      return {
+        success: true,
+        message: result.message,
+        retryAfterSeconds: result.retryAfterSeconds ?? 60,
+        error: null,
+      };
+    } catch (err: unknown) {
+      if (err instanceof AuthApiError) {
+        return {
+          success: false,
+          error: err.message,
+          code: err.code,
+          retryAfterSeconds: err.retryAfterSeconds,
+        };
+      }
+      const message = err instanceof Error ? err.message : "Failed to resend confirmation email.";
+      return { success: false, error: message };
     }
   },
 

@@ -7,6 +7,7 @@ import {
   supabaseAuthService,
   SupabaseUserProfile,
   SignupPayload,
+  AuthApiError,
 } from "@/lib/services/supabase-auth-service";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 
@@ -24,6 +25,7 @@ interface AuthContextType {
   updateProfile: (data: Partial<SupabaseUserProfile>) => Promise<void>;
   forgotPassword: (email: string) => Promise<string>;
   resetPassword: (password: string) => Promise<string>;
+  resendConfirmation: (email: string) => Promise<{ message: string; retryAfterSeconds: number }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -93,13 +95,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [isLoading, user, isPublicRoute, router]);
 
   const login = async (email: string, password: string, rememberMe: boolean = true) => {
-    const { success, user: userData, error } = await supabaseAuthService.login(
+    const { success, user: userData, error, code } = await supabaseAuthService.login(
       email,
       password,
       rememberMe
     );
     if (!success) {
-      throw new Error(error || "Login failed");
+      throw new AuthApiError(error || "Login failed", { code });
     }
     if (userData) {
       setUser(userData);
@@ -109,10 +111,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signup = async (data: SignupPayload): Promise<SignupResponse> => {
-    const { success, user: userData, error, requiresEmailConfirmation, message } =
-      await supabaseAuthService.signup(data);
+    const {
+      success,
+      user: userData,
+      error,
+      code,
+      retryAfterSeconds,
+      requiresEmailConfirmation,
+      message,
+    } = await supabaseAuthService.signup(data);
     if (!success) {
-      throw new Error(error || "Failed to create account");
+      throw new AuthApiError(error || "Failed to create account", { code, retryAfterSeconds });
     }
     if (!requiresEmailConfirmation && userData) {
       setUser(userData);
@@ -164,11 +173,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return message || "Password updated successfully!";
   };
 
+  const resendConfirmation = async (
+    email: string
+  ): Promise<{ message: string; retryAfterSeconds: number }> => {
+    const { success, message, error, code, retryAfterSeconds } =
+      await supabaseAuthService.resendConfirmation(email);
+    if (!success) {
+      throw new AuthApiError(error || "Failed to resend confirmation email.", {
+        code,
+        retryAfterSeconds,
+      });
+    }
+    return {
+      message: message || "Confirmation email sent! Please check your inbox.",
+      retryAfterSeconds: retryAfterSeconds ?? 60,
+    };
+  };
+
   const showProtectedGate = !isPublicRoute && (isLoading || !user);
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, login, signup, logout, updateProfile, forgotPassword, resetPassword }}
+      value={{
+        user,
+        isLoading,
+        login,
+        signup,
+        logout,
+        updateProfile,
+        forgotPassword,
+        resetPassword,
+        resendConfirmation,
+      }}
     >
       {showProtectedGate ? (
         <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-200 gap-3 p-6">

@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { AuthApiError } from "@/lib/services/supabase-auth-service";
 import {
   Sprout,
   User,
@@ -18,12 +19,16 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  RefreshCw,
+  Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+type ErrorType = "rate_limit" | "duplicate_email" | "validation" | "generic" | null;
+
 export default function SignupPage() {
   const router = useRouter();
-  const { signup } = useAuth();
+  const { signup, resendConfirmation } = useAuth();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,48 +40,77 @@ export default function SignupPage() {
   const [crops, setCrops] = useState("Red Onion, Tomato");
   const [farmSize, setFarmSize] = useState("5 Acres");
   const [error, setError] = useState("");
+  const [errorType, setErrorType] = useState<ErrorType>(null);
   const [success, setSuccess] = useState("");
+  const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<string | null>(null);
+  const [lastSubmittedEmail, setLastSubmittedEmail] = useState<string | null>(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = setInterval(() => {
+      setCooldownSeconds((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldownSeconds]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
 
-    setError("");
-    setSuccess("");
-
     const trimmedName = fullName.trim();
     const trimmedEmail = email.toLowerCase().trim();
     const trimmedDistrict = district.trim();
 
+    if (cooldownSeconds > 0 && lastSubmittedEmail === trimmedEmail) {
+      setErrorType("rate_limit");
+      setError(
+        `Please wait ${cooldownSeconds}s before submitting signup again for ${trimmedEmail}.`
+      );
+      return;
+    }
+
+    setError("");
+    setErrorType(null);
+    setSuccess("");
+
     if (!trimmedName || !trimmedEmail || !password || !trimmedDistrict) {
+      setErrorType("validation");
       setError("Please fill in all required fields (marked with *).");
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(trimmedEmail)) {
+      setErrorType("validation");
       setError("Please enter a valid email address.");
       return;
     }
 
     if (password.length < 6) {
+      setErrorType("validation");
       setError("Password must be at least 6 characters long.");
       return;
     }
 
     if (password !== confirmPassword) {
+      setErrorType("validation");
       setError("Passwords do not match.");
       return;
     }
 
     if (mobile.trim() && !/^[\d\s\-\+\(\)]{10,}$/.test(mobile.trim())) {
+      setErrorType("validation");
       setError("Please enter a valid mobile number (at least 10 digits).");
       return;
     }
 
     setIsSubmitting(true);
+    setLastSubmittedEmail(trimmedEmail);
+
     try {
       const result = await signup({
         full_name: trimmedName,
@@ -92,49 +126,90 @@ export default function SignupPage() {
       });
 
       if (result.requiresEmailConfirmation) {
+        setPendingConfirmationEmail(trimmedEmail);
+        setCooldownSeconds(60);
         setSuccess(
           result.message ||
             "Account created! Please check your email inbox to confirm your account before logging in."
         );
         setIsSubmitting(false);
-        setTimeout(() => {
-          router.push("/login");
-        }, 2500);
       } else {
         setSuccess("Account created successfully! Redirecting to dashboard...");
         setTimeout(() => {
           router.push("/");
+          router.refresh();
         }, 1200);
       }
     } catch (err: unknown) {
+      const apiErr = err instanceof AuthApiError ? err : null;
       const rawMessage = err instanceof Error ? err.message : "";
-      let errorMessage = "Failed to create account. Please try again.";
-      if (rawMessage) {
-        if (
-          rawMessage.toLowerCase().includes("already registered") ||
-          rawMessage.toLowerCase().includes("already exists")
-        ) {
-          errorMessage = "An account with this email already exists. Please log in instead.";
-        } else if (rawMessage.toLowerCase().includes("password should be at least")) {
-          errorMessage = "Password must be at least 6 characters long.";
-        } else if (rawMessage.toLowerCase().includes("invalid email")) {
-          errorMessage = "Please enter a valid email address.";
-        } else if (
-          rawMessage.toLowerCase().includes("network") ||
-          rawMessage.toLowerCase().includes("failed to fetch")
-        ) {
-          errorMessage = "Network error. Please check your connection and try again.";
-        } else {
-          errorMessage = rawMessage;
-        }
+      const lower = rawMessage.toLowerCase();
+
+      if (
+        apiErr?.code === "rate_limit" ||
+        lower.includes("rate limit") ||
+        lower.includes("too many")
+      ) {
+        setErrorType("rate_limit");
+        setCooldownSeconds(apiErr?.retryAfterSeconds || 60);
+        setError(
+          rawMessage ||
+            "Email confirmation rate limit exceeded. Please wait before retrying."
+        );
+      } else if (
+        apiErr?.code === "duplicate_email" ||
+        lower.includes("already exists") ||
+        lower.includes("already registered")
+      ) {
+        setErrorType("duplicate_email");
+        setError(
+          rawMessage ||
+            "An account with this email already exists. Please log in, or resend confirmation if unverified."
+        );
+      } else if (lower.includes("network") || lower.includes("failed to fetch")) {
+        setErrorType("generic");
+        setError("Network error. Please check your connection and try again.");
+      } else {
+        setErrorType("generic");
+        setError(rawMessage || "Failed to create account. Please try again.");
       }
-      setError(errorMessage);
       setIsSubmitting(false);
+    }
+  };
+
+  const handleResend = async (targetEmail: string) => {
+    if (isResending || cooldownSeconds > 0) return;
+    const cleanEmail = targetEmail.toLowerCase().trim();
+    if (!cleanEmail) return;
+
+    setIsResending(true);
+    setError("");
+    setErrorType(null);
+
+    try {
+      const res = await resendConfirmation(cleanEmail);
+      setSuccess(res.message);
+      setCooldownSeconds(res.retryAfterSeconds || 60);
+    } catch (err: unknown) {
+      const apiErr = err instanceof AuthApiError ? err : null;
+      const msg = err instanceof Error ? err.message : "Failed to resend confirmation email.";
+      if (apiErr?.code === "rate_limit" || msg.toLowerCase().includes("rate limit")) {
+        setErrorType("rate_limit");
+        setCooldownSeconds(apiErr?.retryAfterSeconds || 60);
+      } else {
+        setErrorType("generic");
+      }
+      setError(msg);
+    } finally {
+      setIsResending(false);
     }
   };
 
   const passwordStrength =
     password.length === 0 ? 0 : password.length < 6 ? 1 : password.length < 10 ? 2 : 3;
+
+  const isLockedSameEmail =
+    cooldownSeconds > 0 && lastSubmittedEmail === email.toLowerCase().trim();
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-900 p-4 md:p-6 my-4">
@@ -152,16 +227,86 @@ export default function SignupPage() {
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 p-3 bg-red-950/60 border border-red-800 rounded-xl text-red-300 text-xs">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
-            <span>{error}</span>
+          <div
+            className={`p-3 rounded-xl text-xs space-y-2 border ${
+              errorType === "rate_limit"
+                ? "bg-amber-950/60 border-amber-700 text-amber-200"
+                : "bg-red-950/60 border-red-800 text-red-300"
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {errorType === "rate_limit" ? (
+                <Clock className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+              )}
+              <div className="space-y-1 flex-1">
+                <p>{error}</p>
+                {errorType === "rate_limit" && cooldownSeconds > 0 && (
+                  <p className="text-[11px] text-amber-300/90 font-semibold">
+                    Retry available in {cooldownSeconds}s
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {errorType === "duplicate_email" && email.trim() && (
+              <div className="flex flex-wrap items-center gap-2 pt-1 pl-6">
+                <Link
+                  href="/login"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px]"
+                >
+                  Go to Log In
+                </Link>
+                <button
+                  type="button"
+                  disabled={isResending || cooldownSeconds > 0}
+                  onClick={() => handleResend(email)}
+                  className="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold text-[11px] disabled:opacity-50"
+                >
+                  {isResending
+                    ? "Sending..."
+                    : cooldownSeconds > 0
+                    ? `Resend in ${cooldownSeconds}s`
+                    : "Unverified? Resend Confirmation"}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
         {success && (
-          <div className="flex items-center gap-2 p-3 bg-emerald-950/60 border border-emerald-800 rounded-xl text-emerald-300 text-xs">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-            <span>{success}</span>
+          <div className="p-3.5 bg-emerald-950/60 border border-emerald-800 rounded-xl text-emerald-300 text-xs space-y-2.5">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />
+              <span>{success}</span>
+            </div>
+
+            {pendingConfirmationEmail && (
+              <div className="flex flex-wrap items-center gap-2 pl-6">
+                <button
+                  type="button"
+                  disabled={isResending || cooldownSeconds > 0}
+                  onClick={() => handleResend(pendingConfirmationEmail)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-[11px] disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isResending ? "animate-spin" : ""}`} />
+                  <span>
+                    {isResending
+                      ? "Sending..."
+                      : cooldownSeconds > 0
+                      ? `Resend Confirmation (${cooldownSeconds}s)`
+                      : "Resend Confirmation Email"}
+                  </span>
+                </button>
+                <Link
+                  href="/login"
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold text-[11px]"
+                >
+                  Already Confirmed? Log In
+                </Link>
+              </div>
+            )}
           </div>
         )}
 
@@ -391,13 +536,18 @@ export default function SignupPage() {
 
           <Button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isLockedSameEmail}
             className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl transition-all shadow-md shadow-emerald-900/30 flex items-center justify-center gap-2 mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Creating Account...</span>
+              </>
+            ) : isLockedSameEmail ? (
+              <>
+                <Clock className="w-4 h-4" />
+                <span>Wait {cooldownSeconds}s to retry</span>
               </>
             ) : (
               <>

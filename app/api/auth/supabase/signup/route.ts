@@ -119,12 +119,39 @@ export async function POST(request: NextRequest) {
 
     if (authError) {
       const msg = authError.message || "Registration failed";
+      const lower = msg.toLowerCase();
+      const authErrCode = (authError as { code?: string }).code || "";
+      const authStatus = (authError as { status?: number }).status;
+
+      const isRateLimit =
+        authErrCode === "over_email_send_rate_limit" ||
+        authStatus === 429 ||
+        lower.includes("rate limit") ||
+        lower.includes("too many requests") ||
+        lower.includes("only request this after");
+
+      if (isRateLimit) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "rate_limit",
+            retryAfterSeconds: 60,
+            error:
+              "Email confirmation rate limit reached. Please wait at least 60 seconds before trying again, or configure custom SMTP (Resend) in Supabase.",
+          },
+          { status: 429 }
+        );
+      }
+
       const isDuplicate =
-        msg.toLowerCase().includes("already registered") ||
-        msg.toLowerCase().includes("already exists");
+        authErrCode === "user_already_exists" ||
+        lower.includes("already registered") ||
+        lower.includes("already exists");
+
       return NextResponse.json(
         {
           success: false,
+          code: isDuplicate ? "duplicate_email" : "auth_error",
           error: isDuplicate
             ? "An account with this email already exists. Please log in instead."
             : msg,
@@ -140,12 +167,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // When email confirmation is enabled, Supabase returns an empty identities array for duplicate emails
+    // When email confirmation is enabled, Supabase returns an empty identities array for existing emails
     if (Array.isArray(authData.user.identities) && authData.user.identities.length === 0) {
       return NextResponse.json(
         {
           success: false,
-          error: "An account with this email already exists. Please log in instead.",
+          code: "duplicate_email",
+          error:
+            "An account with this email already exists. Please log in, or resend the confirmation email if you have not verified yet.",
         },
         { status: 409 }
       );
