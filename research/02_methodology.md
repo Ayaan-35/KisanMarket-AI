@@ -54,4 +54,3 @@ Next.js 16.3.4, React 19.2.8, Supabase (PostgreSQL + RLS), FastAPI, Python 3, Ge
 
 ## Reproducibility
 All code, schema (`supabase/schema.sql`), seed data, and test scripts in repo. Model version + prompt templates documented in `research/reproducibility.md`.
-EOF

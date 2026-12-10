@@ -47,4 +47,3 @@ Document as limitation: "Usability evaluation deferred; System Usability Scale q
 - [ ] User A cannot update/delete User B's listing.
 - [ ] Inquiry insert allowed for authenticated; read restricted to seller.
 - [ ] No phone/email in public marketplace payload.
-EOF

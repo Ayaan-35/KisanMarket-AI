@@ -9,8 +9,7 @@ export const options = {
   thresholds: { http_req_duration: ["p(95)<500"], http_req_failed: ["rate<0.01"] },
 };
 export default function () {
-  const res = http.get("http://localhost:3000/api/marketplace?category=Vegetables&minPrice=10&sort=price_asc&page=1&limit=9");
+  const res = http.get("https://kisan-market-ai.vercel.app/api/marketplace?category=Vegetables&minPrice=10&sort=price_asc&page=1&limit=9");
   check(res, { "status 200": (r) => r.status === 200, "has products": (r) => JSON.parse(r.body).products !== undefined });
   sleep(1);
 }
-EOF

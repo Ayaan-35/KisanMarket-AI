@@ -30,4 +30,3 @@ Existing agricultural platforms are **buyer-centric, static, and lack (a) AI-ass
 
 ## Keywords
 Agricultural marketplace, mandi price transparency, information asymmetry, design science research, Row-Level Security, server-side filtering, AI advisory, smallholder farmers.
-EOF
