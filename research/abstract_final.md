@@ -1,7 +1,11 @@
-# Abstract - Final (ShodhVedh 2026, Engineering and Technology)
+# Abstract - Final (ShodhVedh 2026, Agriculture and Animal Husbandry)
 
 **Title:** KisanMarket AI: A Digital Marketplace for Mandi-Price Discovery and Buyer Matching
 
-KisanMarket AI is a web platform designed to help farmers compare mandi prices, list their produce, and find suitable buyers in one place. The project addresses the difficulty farmers face when market information and buyer contacts are scattered across different channels. The system was developed using a Design Science Research approach. It combines a Next.js frontend, FastAPI service, and Supabase database with Row-Level Security to protect listings and enquiries. The marketplace supports search, price and location filters, sorting, pagination, and mandi-price viewing. It also provides buyer matching and advisory suggestions; a rule-based response is available when the external AI service is unavailable. In a preliminary k6 test of the deployed marketplace, the system handled 3,753 requests with no reported HTTP errors while simulating up to 100 users. The measured p95 response time was 2.15 seconds, showing that the platform is functional but needs performance optimisation under heavy load. The work is currently evaluated on seeded data; farmer usability and field-impact studies are proposed as future work.
+Farmers often do not know the right mandi price for their crop and also struggle to find a suitable buyer. Mandi information and buyer contacts are spread across many places, so small farmers cannot take a fair decision easily. This project tries to solve this problem by bringing mandi prices, crop listing, and buyer enquiry on one website.
 
-Word count: 167. The abstract body is unstructured and contains no references.
+We built the system step-by-step using the Design Science Research method. It uses Next.js, a FastAPI service for mandi data, and a Supabase database. For privacy, we used Row-Level Security so seller phone numbers and emails are not shown openly. A farmer can search crops by category, price, and location, and can see mandi prices in the same flow. The system also suggests buyers. If the AI service stops, a simple rule-based reply is given so work does not stop.
+
+We tested the live website with a k6 load test. With 100 simulated users, it handled 3,753 requests with no HTTP errors. The p95 response time was 2.15 seconds, which shows the platform works well but needs speed improvement under heavy load. This testing is only on seeded sample data. Real farmer testing will be done in future work.
+
+Word count: 197. The abstract body is unstructured and contains no references.
