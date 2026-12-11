@@ -1,32 +1,32 @@
-# 1. Research Question, Literature Review & Gap
+# 1. Research Question and Project Gap
 
 ## Research Question (RQ)
 
-> **RQ:** Does an AI-assisted, server-filtered agricultural marketplace with real-time mandi price transparency reduce information asymmetry and improve price awareness for smallholder farmers compared to informal selling channels?
+> **RQ:** Can an AI-assisted, server-filtered agricultural marketplace provide a practical and privacy-preserving way for smallholder farmers to compare mandi prices and discover buyers?
 
 ## Sub-questions
-- **RQ1:** How does server-side filtering (PostgREST + indexed columns) affect query latency and client-side data transfer vs. client-side filtering?
-- **RQ2:** Does real-time APMC mandi price display improve farmer price awareness (measured via pre/post quiz)?
-- **RQ3:** How does an RLS-secured inquiry workflow protect seller privacy while enabling direct buyer contact?
+- **RQ1:** Does server-side filtering return the expected marketplace results for category, price, location, and pagination queries?
+- **RQ2:** Can the platform present mandi-price information and crop listings in one understandable workflow?
+- **RQ3:** Can a Row-Level Security (RLS) inquiry workflow avoid exposing a seller's phone number or email in public marketplace responses?
 
-## Literature Review (5 key papers/platforms)
+## Background Review
 
 | # | Work | Contribution | Limitation / Gap |
 |---|---|---|---|
-| 1 | eNAM (National Agriculture Market) | Unified national mandi platform | Buyer-centric, poor UX for smallholders, no AI advisory |
-| 2 | AgriMarket / Kisan Suvidha | Price info + advisory | Static data, no marketplace, no filtering |
-| 3 | Rekha et al. (2021) — AI in agri supply chains | ML for price prediction | No deployed marketplace, no RLS/security layer |
-| 4 | PostgREST / Supabase RLS (Browne, 2020) | Row-level security for multi-tenant apps | Not applied to agricultural domain |
-| 5 | Design Science Research (Hevner et al., 2004) | DSR methodology for IT artifacts | Generic; not instantiated for agri marketplace |
+| 1 | eNAM (National Agriculture Market) | National electronic trading and market-information initiative | Project focuses on a simpler farmer-facing discovery workflow |
+| 2 | AgriMarket / Kisan Suvidha | Crop-price information and advisory services | Project combines price viewing with produce listings and inquiries |
+| 3 | AI in agricultural supply chains | Shows potential for data-driven agricultural decisions | Practical prototype needs transparent fallbacks and clear limitations |
+| 4 | Supabase Row-Level Security documentation | Access-control model for multi-tenant applications | Applied here to marketplace listings and inquiries |
+| 5 | Hevner et al. (2004), Design Science Research | Framework for building and evaluating an IT artifact | Used to structure this prototype study |
 
 ## Identified Gap
 
-Existing agricultural platforms are **buyer-centric, static, and lack (a) AI-assisted decision support, (b) server-side filtered search for low-bandwidth rural devices, and (c) privacy-preserving direct buyer-seller contact.** No prior work combines these three in a single deployable artifact evaluated for both performance and usability. KisanMarket AI fills this gap.
+Farmers may need to switch between different channels to view mandi rates, advertise produce, and contact potential buyers. KisanMarket AI explores whether a single prototype can combine price viewing, server-side marketplace filtering, and privacy-aware buyer inquiries. The work is presented as a design-and-evaluation project, not as proof of farmer income improvement.
 
-## Novelty Claim
-1. **First** integration of APMC mandi price intelligence + AI advisory + RLS-secured marketplace in one artifact.
-2. **Server-side PostgREST filtering with facets** (vs. client-side) — measurable latency/data-transfer benefit on low-end devices.
-3. **Privacy-preserving inquiry workflow** — sellers never expose phone/email publicly; inquiries routed via RLS.
+## Project Contribution
+1. A deployable prototype that brings mandi-price viewing, produce listings, buyer discovery, and advisory support into one workflow.
+2. Server-side filtering with facets and pagination, so the client does not need to load the full marketplace catalogue before filtering.
+3. A privacy-aware inquiry workflow designed to keep seller contact details out of public marketplace responses.
 
 ## Keywords
-Agricultural marketplace, mandi price transparency, information asymmetry, design science research, Row-Level Security, server-side filtering, AI advisory, smallholder farmers.
+Agricultural marketplace, mandi-price information, design science research, Row-Level Security, server-side filtering, AI-assisted advisory, smallholder farmers.

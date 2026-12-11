@@ -1,6 +1,19 @@
-# 3. Evaluation Framework
+# 3. Evaluation Evidence and Next Steps
 
-## A. Performance (k6 load test)
+## A. Performance: completed preliminary k6 run
+
+The project team reported the following run against the deployed marketplace endpoint:
+
+| Measure | Observed value |
+| --- | --- |
+| Maximum simulated users | 100 virtual users |
+| Total requests | 3,753 |
+| HTTP request failures | 0% reported |
+| p95 response time | 2.15 seconds |
+
+This shows that the endpoint remained available during the reported run. However, the configured performance target is `p(95) < 500 ms`, so the observed p95 latency **does not meet that target**. This must be described as a performance-improvement area, not as a passed latency threshold. The raw k6 console export should be saved with the project before any formal paper submission.
+
+## B. Re-running the performance test
 
 Install k6 (https://k6.io/docs/get-started/installation/), then run:
 
@@ -29,20 +42,20 @@ export default function () {
 
 Record: p50, p95, p99 latency; throughput (req/s); error rate.
 
-## B. Correctness (automated)
+## C. API correctness checks
 
-Test file: `research/filter_correctness.test.ts` (run with `npx jest` or vitest). Verifies:
+Script: `research/filter_correctness.mjs` (run with `node research/filter_correctness.mjs`). It verifies:
 - Category filter returns only that category.
 - Price range returns products within [min,max].
 - Combined filters (category + state + price) return intersection.
 - Empty result returns total=0, totalPages=1.
 - Pagination: page 2 returns next slice, no overlap with page 1.
 
-## C. Usability (SUS) — SKIPPED (no proxy users available)
+## D. Usability: not yet conducted
 
-Document as limitation: "Usability evaluation deferred; System Usability Scale questionnaire prepared in research/sus_questionnaire.md for future field study."
+Document as limitation: "Usability evaluation has not yet been conducted. A System Usability Scale questionnaire is prepared in `sus_questionnaire.md` for a future study."
 
-## D. Privacy / RLS Audit Checklist
+## E. Privacy / RLS review checklist
 - [ ] Anonymous user cannot read non-active rows.
 - [ ] User A cannot update/delete User B's listing.
 - [ ] Inquiry insert allowed for authenticated; read restricted to seller.

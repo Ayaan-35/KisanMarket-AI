@@ -4,11 +4,11 @@
 
 | Phase | Activity | Output |
 |---|---|---|
-| 1. Problem Identification | Literature review + 5 informal farmer interviews (phone) | Problem statement, RQ |
+| 1. Problem Identification | Background review and inspection of the current farmer-selling workflow | Problem statement and research question |
 | 2. Objectives | Define measurable goals (latency, awareness, privacy) | Objectives table |
 | 3. Design & Development | Architecture, DB schema, RLS policies, filtering logic | System artifact |
-| 4. Demonstration | Deployed web app + demo video | Working prototype |
-| 5. Evaluation | Performance (k6), correctness (automated tests), usability (SUS, student proxies) | Metrics report |
+| 4. Demonstration | Deployed web application | Working prototype |
+| 5. Evaluation | Performance (k6), API correctness checks, and a planned usability study | Evidence report and limitations |
 | 6. Communication | Abstract, poster, podium, paper | Research outputs |
 
 ## System Architecture
@@ -43,14 +43,14 @@
 ## Filtering Algorithm
 Server-side PostgREST query builders with `.range(from,to)` + `{count:"exact"}`. Filters applied as SQL WHERE clauses (category IN, price gte/lte, ilike search, etc.) — no client-side filtering of full table.
 
-## Evaluation Design
-- **Performance:** k6 load test, 100 concurrent users, 1000 requests; measure p50/p95/p99 latency, throughput, error rate.
-- **Correctness:** Automated test suite verifying filter combinations return expected subsets.
-- **Usability:** System Usability Scale (SUS) with 5-8 student proxy users (honest limitation noted).
-- **Privacy:** RLS policy audit checklist.
+## Evaluation Scope
+- **Performance:** k6 load test with up to 100 virtual users; record request count, error rate, and latency percentiles.
+- **Correctness:** Repeatable API checks for category, price, location, empty-result, and pagination behaviour.
+- **Usability:** System Usability Scale (SUS) questionnaire prepared for a later small user study; it has not yet been administered.
+- **Privacy:** RLS checklist covering public response fields and ownership restrictions. This is a configuration review, not an independent security certification.
 
 ## Tools & Stack
 Next.js 16.3.4, React 19.2.8, Supabase (PostgreSQL + RLS), FastAPI, Python 3, Gemini API, Tailwind CSS 4, TypeScript 5.
 
 ## Reproducibility
-All code, schema (`supabase/schema.sql`), seed data, and test scripts in repo. Model version + prompt templates documented in `research/reproducibility.md`.
+The project source, schema (`supabase/schema.sql`), seeded marketplace data, k6 script, and API-check script are kept in the repository. Run instructions and current limitations are documented in `reproducibility.md`.
